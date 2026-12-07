@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.turbo/
+.nx/
+*.tsbuildinfo
+coverage/
+.env
+.env.*
+.padai/
+*.db
+*.db-wal
+*.db-shm
+.secret.key
+.DS_Store
+Thumbs.db

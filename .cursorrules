@@ -1,0 +1,4 @@
+Follow `@AGENTS.md` for global workspace invariants, filtered commands, and search exclusions.
+When editing `packages/server/**`, read `packages/server/AGENTS.md`.
+When editing `packages/web/**`, read `packages/web/AGENTS.md`.
+Consult `docs/ai/*.md` on demand for schemas, API contracts, and change coupling.

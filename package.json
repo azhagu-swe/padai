@@ -1,0 +1,29 @@
+{
+  "name": "padai",
+  "version": "1.0.0",
+  "description": "PadAI (படை) — Local-First BYOK Multi-Agent Engineering Workspace",
+  "license": "MIT",
+  "type": "module",
+  "private": false,
+  "bin": {
+    "padai": "./bin/padai.mjs"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:server": "pnpm --filter @padai/server dev",
+    "dev:web": "pnpm --filter @padai/web dev",
+    "build": "pnpm --filter @padai/web build && pnpm --filter @padai/server build",
+    "start": "node bin/padai.mjs start",
+    "db:seed": "pnpm --filter @padai/server seed",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "verify:agent": "node scripts/verify-agent.mjs",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "esbuild"
+    ]
+  }
+}

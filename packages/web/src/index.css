@@ -1,0 +1,199 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-bg-canvas: var(--padai-bg-canvas);
+  --color-bg-surface: var(--padai-bg-surface);
+  --color-bg-elevated: var(--padai-bg-elevated);
+  --color-bg-interactive: var(--padai-bg-interactive);
+  --color-bg-terminal: var(--padai-bg-terminal);
+
+  --color-text-primary: var(--padai-text-primary);
+  --color-text-secondary: var(--padai-text-secondary);
+  --color-text-muted: var(--padai-text-muted);
+
+  --color-border-hairline: var(--padai-border-hairline);
+  --color-border-subtle: var(--padai-border-subtle);
+
+  --color-gold: var(--padai-gold);
+  --color-gold-hover: var(--padai-gold-hover);
+  --color-gold-soft: var(--padai-gold-soft);
+  --color-on-gold: var(--padai-on-gold);
+
+  --color-status-success: var(--padai-status-success);
+  --color-status-success-soft: var(--padai-status-success-soft);
+  --color-status-info: var(--padai-status-info);
+  --color-status-warning: var(--padai-status-warning);
+  --color-status-danger: var(--padai-status-danger);
+
+  --color-emerald-accent: var(--padai-status-success);
+  --color-sky-accent: var(--padai-status-info);
+  --color-rose-accent: var(--padai-status-danger);
+}
+
+:root,
+:root[data-theme="light"] {
+  /* Light Mode: Crisp Studio */
+  --padai-bg-canvas: #F8FAFC;
+  --padai-bg-surface: #FFFFFF;
+  --padai-bg-elevated: #F1F5F9;
+  --padai-bg-interactive: #E2E8F0;
+  --padai-bg-terminal: #0F172A;
+
+  --padai-text-primary: #0F172A;
+  --padai-text-secondary: #334155;
+  --padai-text-muted: #64748B;
+
+  --padai-border-hairline: #CBD5E1;
+  --padai-border-subtle: #E2E8F0;
+
+  --padai-gold: #D97706;
+  --padai-gold-hover: #B45309;
+  --padai-gold-soft: rgba(217, 119, 6, 0.12);
+  --padai-on-gold: #FFFFFF;
+
+  --padai-status-success: #047857;
+  --padai-status-success-soft: rgba(4, 120, 87, 0.1);
+  --padai-status-info: #0369A1;
+  --padai-status-warning: #B45309;
+  --padai-status-danger: #BE123C;
+}
+
+html.dark,
+:root[data-theme="dark"] {
+  /* Dark Mode: Deep Obsidian */
+  --padai-bg-canvas: #0A0E17;
+  --padai-bg-surface: #111827;
+  --padai-bg-elevated: #161F33;
+  --padai-bg-interactive: #1E293B;
+  --padai-bg-terminal: #070A11;
+
+  --padai-text-primary: #F8FAFC;
+  --padai-text-secondary: #94A3B8;
+  --padai-text-muted: #64748B;
+
+  --padai-border-hairline: #1E293B;
+  --padai-border-subtle: #151E2E;
+
+  --padai-gold: #F59E0B;
+  --padai-gold-hover: #D97706;
+  --padai-gold-soft: rgba(245, 158, 11, 0.14);
+  --padai-on-gold: #0A0E17;
+
+  --padai-status-success: #34D399;
+  --padai-status-success-soft: rgba(16, 185, 129, 0.12);
+  --padai-status-info: #38BDF8;
+  --padai-status-warning: #FBBF24;
+  --padai-status-danger: #FB7185;
+}
+
+:root[data-theme="abyss"] {
+  /* Abyss Mode: Deep Trench Navy */
+  --padai-bg-canvas: #050816;
+  --padai-bg-surface: #0B1126;
+  --padai-bg-elevated: #121B38;
+  --padai-bg-interactive: #1B274D;
+  --padai-bg-terminal: #03050F;
+
+  --padai-text-primary: #E2E8F0;
+  --padai-text-secondary: #94A3B8;
+  --padai-text-muted: #64748B;
+
+  --padai-border-hairline: #1E2C54;
+  --padai-border-subtle: #131D3A;
+
+  --padai-gold: #38BDF8;
+  --padai-gold-hover: #0EA5E9;
+  --padai-gold-soft: rgba(56, 189, 248, 0.14);
+  --padai-on-gold: #03050F;
+
+  --padai-status-success: #2DD4BF;
+  --padai-status-success-soft: rgba(45, 212, 191, 0.12);
+  --padai-status-info: #60A5FA;
+  --padai-status-warning: #FBBF24;
+  --padai-status-danger: #FB7185;
+}
+
+:root[data-theme="paper"] {
+  /* Paper Mode: Warm Editorial Parchment */
+  --padai-bg-canvas: #F3EDE2;
+  --padai-bg-surface: #FCF9F2;
+  --padai-bg-elevated: #EAE2D3;
+  --padai-bg-interactive: #DFD5C3;
+  --padai-bg-terminal: #1F1B16;
+
+  --padai-text-primary: #241E18;
+  --padai-text-secondary: #4E453B;
+  --padai-text-muted: #786D5F;
+
+  --padai-border-hairline: #D6CCBA;
+  --padai-border-subtle: #E5DDD0;
+
+  --padai-gold: #B45309;
+  --padai-gold-hover: #92400E;
+  --padai-gold-soft: rgba(180, 83, 9, 0.12);
+  --padai-on-gold: #FCF9F2;
+
+  --padai-status-success: #15803D;
+  --padai-status-success-soft: rgba(21, 128, 61, 0.11);
+  --padai-status-info: #1D4ED8;
+  --padai-status-warning: #B45309;
+  --padai-status-danger: #B91C1C;
+}
+
+* {
+  border-color: var(--padai-border-hairline);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--padai-gold);
+  outline-offset: 2px;
+}
+
+button:not(:disabled),
+a {
+  transition: transform 120ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--padai-bg-canvas);
+  color: var(--padai-text-primary);
+}
+
+code, pre, .font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.48);
+}

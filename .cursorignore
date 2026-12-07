@@ -1,0 +1,20 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+build/
+.turbo/
+.nx/
+*.tsbuildinfo
+coverage/
+
+# Lockfile & generated output
+pnpm-lock.yaml
+
+# Local runtime state & secrets
+.padai/
+.secret.key
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*

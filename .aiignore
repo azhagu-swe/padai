@@ -1,0 +1,26 @@
+# Lockfiles & package manager caches
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+.pnpm-store/
+
+# Dependencies & build artifacts
+node_modules/
+dist/
+build/
+.turbo/
+.nx/
+*.tsbuildinfo
+coverage/
+
+# Local runtime state & secrets
+.padai/
+.secret.key
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+
+# Heavy standalone prose (prefer docs/ai/*)
+docs/TECHNICAL_DOCUMENTATION.md
