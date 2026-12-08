@@ -1,6 +1,7 @@
 import React from 'react';
 import { History, Sparkles, Terminal as TerminalIcon, X } from 'lucide-react';
 import { WebTerminal } from '@/components/WebTerminal';
+import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
 import type { Agent, Skill, Workspace } from '@/types/padai';
 
@@ -35,6 +36,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onToggleSkill,
   onOverrideModel,
 }) => {
+  const { t } = useTranslation();
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-hairline bg-bg-surface px-3">
@@ -50,7 +52,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             )}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Squad Inspector</span>
+            <span>{t('dashboard.inspectorTab')}</span>
           </button>
           <button
             type="button"
@@ -63,15 +65,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             )}
           >
             <TerminalIcon className="h-3.5 w-3.5" />
-            <span>Terminal</span>
+            <span>{t('dashboard.terminalTab')}</span>
           </button>
         </div>
 
         <button
           type="button"
           onClick={onClose}
-          aria-label="Collapse execution stage"
-          title="Collapse execution stage"
+          aria-label={t('dashboard.collapseInspector')}
+          title={t('dashboard.collapseInspector')}
           className="flex h-8 w-8 items-center justify-center rounded-lg text-text-muted hover:bg-bg-interactive hover:text-text-primary"
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -83,7 +85,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
           <History className="h-3.5 w-3.5 text-gold" />
           <span className="text-text-primary">
-            Turn {turnCount > 0 ? effectiveTurn + 1 : 0} / {turnCount}
+            {t('dashboard.turnIndicator', {
+              current: turnCount > 0 ? effectiveTurn + 1 : 0,
+              total: turnCount,
+            })}
           </span>
         </div>
 
@@ -94,7 +99,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             onClick={() => onSelectTurn(Math.max(0, effectiveTurn - 1))}
             className="rounded border border-border-hairline bg-bg-surface px-2 py-0.5 text-[11px] text-text-secondary hover:text-text-primary disabled:opacity-40"
           >
-            Prev
+            {t('common.prev')}
           </button>
           <button
             type="button"
@@ -102,7 +107,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             onClick={() => onSelectTurn(Math.min(turnCount - 1, effectiveTurn + 1))}
             className="rounded border border-border-hairline bg-bg-surface px-2 py-0.5 text-[11px] text-text-secondary hover:text-text-primary disabled:opacity-40"
           >
-            Next
+            {t('common.next')}
           </button>
         </div>
       </div>
@@ -111,17 +116,17 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         <div className="flex-1 space-y-5 overflow-y-auto p-3.5">
           <div className="rounded border border-border-hairline bg-bg-elevated p-3">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-              Channel Token Usage
+              {t('dashboard.channelTokenUsage')}
             </div>
             <div className="mt-1 font-mono text-lg font-bold text-gold tabular-nums">
               {tokenTotals.toLocaleString()}{' '}
-              <span className="text-xs font-normal text-text-muted">tokens</span>
+              <span className="text-xs font-normal text-text-muted">{t('dashboard.tokensUnit')}</span>
             </div>
           </div>
 
           <div>
             <h3 className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-              Active Skills
+              {t('dashboard.activeSkillsLabel')}
             </h3>
             <div className="mt-2 space-y-1.5">
               {skills.map((skill) => {
@@ -156,7 +161,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
           <div>
             <h3 className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-              Agent Models
+              {t('dashboard.modelOverridesLabel')}
             </h3>
             <div className="mt-2 space-y-2">
               {squadAgents.map((agent) => {
@@ -227,7 +232,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
       <footer className="flex items-center justify-between border-t border-border-hairline bg-bg-surface px-3 py-2 font-mono text-[11px] text-text-muted tabular-nums">
         <span className="truncate">{workspace?.name || 'padai'}</span>
-        <span className="text-status-success">Connected</span>
+        <span className="text-status-success">{t('common.connected')}</span>
       </footer>
     </div>
   );

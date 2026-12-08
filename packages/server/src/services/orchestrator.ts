@@ -6,6 +6,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { agents, messages, skills, workspaces } from '../db/schema.js';
+import { tServer, type ServerLocale } from '../i18n/index.js';
 import {
   createLanguageModel,
   getCredentialForProvider,
@@ -188,8 +189,9 @@ async function runOfflineAssistTurn(params: {
   activeSkillIds: string[];
   overrides: Record<string, { provider?: string; model?: string }>;
   repoSummary: string;
+  locale: ServerLocale;
 }): Promise<{ text: string }> {
-  const { workspaceId, rootPath, channel, agent, userPrompt, repoSummary } = params;
+  const { workspaceId, rootPath, channel, agent, userPrompt, repoSummary, locale } = params;
   const streamMsgId = crypto.randomUUID();
 
   wsHub.broadcast({
@@ -214,7 +216,10 @@ async function runOfflineAssistTurn(params: {
         kind: 'terminal',
         id: crypto.randomUUID(),
         command: fs.existsSync(path.join(rootPath, '.git')) ? 'git status --short' : 'dir',
-        reason: `Inspect workspace state from ${agent.name} (${agent.roleTitle})`,
+        reason: tServer(locale, 'orchestrator.offlineTerminalReason', {
+          name: agent.name,
+          role: agent.roleTitle,
+        }),
         status: 'pending',
       });
     }
@@ -223,7 +228,7 @@ async function runOfflineAssistTurn(params: {
       const targetRel = 'PADAI_NOTES.md';
       let oldContent = '';
       try {
-        const resolved = resolveSafeWorkspacePath(rootPath, targetRel);
+        const resolved = resolveSafeWorkspacePath(rootPath, targetRel, locale);
         if (fs.existsSync(resolved)) oldContent = fs.readFileSync(resolved, 'utf8');
       } catch {
         // ignore
@@ -238,20 +243,28 @@ async function runOfflineAssistTurn(params: {
         kind: 'diff',
         id: crypto.randomUUID(),
         filePath: targetRel,
-        summary: `Proposed workspace note by ${agent.name}`,
+        summary: tServer(locale, 'orchestrator.offlineDiffSummary', { name: agent.name }),
         oldContent,
         newContent,
         status,
       });
     }
 
-    const reply = `[Offline Workspace Assist — No BYOK Key Configured]
+    const filesList =
+      filePaths.length > 0
+        ? filePaths.map((f) => `\`${f}\``).join(', ')
+        : tServer(locale, 'orchestrator.offlineEmptyDir');
+    const reply = `${tServer(locale, 'orchestrator.offlineHeader')}
 
-**${agent.name}** (${agent.roleTitle}) inspected \`${path.basename(rootPath)}\`:
+${tServer(locale, 'orchestrator.offlineReviewed', {
+  name: agent.name,
+  role: agent.roleTitle,
+  repo: path.basename(rootPath),
+})}
 - ${repoSummary}
-- Sample workspace entries: ${filePaths.length > 0 ? filePaths.map((f) => `\`${f}\``).join(', ') : '(empty directory)'}
+- ${tServer(locale, 'orchestrator.offlineSampleFiles', { files: filesList })}
 
-Add an Anthropic, Gemini, OpenAI, or local Ollama key in **BYOK Vault** anytime to enable live LLM code generation.`;
+${tServer(locale, 'orchestrator.offlineFooter')}`;
 
     wsHub.broadcast({
       type: 'chat:chunk',
@@ -305,8 +318,9 @@ async function runSingleAgentTurn(params: {
   activeSkillIds: string[];
   overrides: Record<string, { provider?: string; model?: string }>;
   repoSummary: string;
+  locale: ServerLocale;
 }): Promise<{ text: string }> {
-  const { workspaceId, rootPath, safetyMode, channel, agent, activeSkillIds, overrides } = params;
+  const { workspaceId, rootPath, safetyMode, channel, agent, activeSkillIds, overrides, locale } = params;
   const { provider, modelId } = resolveAgentModel(agent, overrides);
   const cred = getCredentialForProvider(provider);
 
@@ -523,7 +537,11 @@ Instructions:
       provider,
     };
 
-    const content = fullText.trim() || (artifacts.length > 0 ? 'Prepared workspace proposals below.' : 'Done.');
+    const content =
+      fullText.trim() ||
+      (artifacts.length > 0
+        ? tServer(locale, 'common.preparedProposals')
+        : tServer(locale, 'common.done'));
     saveAndBroadcastMessage({
       workspaceId,
       channel,
@@ -538,9 +556,12 @@ Instructions:
 
     return { text: content };
   } catch (err) {
-    const errorMsg = `Agent **${agent.name}** encountered an error with \`${provider}/${modelId}\`: ${
-      err instanceof Error ? err.message : String(err)
-    }`;
+    const errorMsg = tServer(locale, 'orchestrator.agentError', {
+      name: agent.name,
+      provider,
+      model: modelId,
+      error: err instanceof Error ? err.message : String(err),
+    });
     saveAndBroadcastMessage({
       workspaceId,
       channel,
@@ -566,9 +587,11 @@ export async function runOrchestration(params: {
   workspaceId: string;
   channel: string;
   prompt: string;
+  locale?: ServerLocale;
 }): Promise<void> {
+  const locale: ServerLocale = params.locale ?? 'en';
   const ws = db.select().from(workspaces).where(eq(workspaces.id, params.workspaceId)).get();
-  if (!ws) throw new Error('Workspace not found');
+  if (!ws) throw new Error(tServer(locale, 'errors.workspaceNotFound'));
 
   // Persist user message immediately
   saveAndBroadcastMessage({
@@ -590,7 +613,7 @@ export async function runOrchestration(params: {
       workspaceId: ws.id,
       channel: params.channel,
       senderType: 'system',
-      content: 'No agents assigned to this workspace squad yet.',
+      content: tServer(locale, 'orchestrator.noAgentsAssigned'),
     });
     return;
   }
@@ -623,7 +646,11 @@ export async function runOrchestration(params: {
         agentId: agent.id,
         agentName: agent.name,
         agentColor: agent.avatarColor,
-        content: `Handoff from @${prev.name} → @${agent.name} (${agent.roleTitle})`,
+        content: tServer(locale, 'orchestrator.handoffBanner', {
+          from: prev.name,
+          to: agent.name,
+          role: agent.roleTitle,
+        }),
       });
     }
 
@@ -638,6 +665,7 @@ export async function runOrchestration(params: {
       activeSkillIds,
       overrides,
       repoSummary,
+      locale,
     });
 
     handoffContext += `\n[${agent.name} (${agent.roleTitle})]: ${res.text.slice(0, 1200)}\n`;

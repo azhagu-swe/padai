@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Space Grotesk", system-ui, sans-serif;
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Noto Sans Tamil", system-ui, sans-serif;
+  --font-sans: "Inter", "Noto Sans Tamil", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-bg-canvas: var(--padai-bg-canvas);
@@ -175,6 +175,17 @@ body {
   font-family: var(--font-sans);
   background-color: var(--padai-bg-canvas);
   color: var(--padai-text-primary);
+}
+
+/* Tamil script protection: taller ascenders/descenders and wider word forms */
+html[lang="ta"] body {
+  line-height: 1.65;
+}
+
+html[lang="ta"] button,
+html[lang="ta"] a,
+html[lang="ta"] label {
+  line-height: 1.5;
 }
 
 code, pre, .font-mono {

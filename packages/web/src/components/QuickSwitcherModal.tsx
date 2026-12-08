@@ -5,6 +5,7 @@ import {
   Bot,
   FolderKanban,
   KeyRound,
+  Languages,
   MessageSquareText,
   Moon,
   ScrollText,
@@ -16,10 +17,12 @@ import {
   X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 
 export const QuickSwitcherModal: React.FC = () => {
+  const { t, language, setLanguage } = useTranslation();
   const { quickSwitcherOpen, setQuickSwitcherOpen, setSettingsOpen, setTheme, theme } =
     useAppStore();
   const [query, setQuery] = useState('');
@@ -48,84 +51,98 @@ export const QuickSwitcherModal: React.FC = () => {
   const actions = [
     {
       id: 'ws',
-      label: 'Workspace Initialize',
+      label: t('navigation.workspaceInitialize'),
       hint: '/workspace',
       icon: FolderKanban,
       run: () => navigate('/workspace'),
     },
     {
       id: 'agents',
-      label: 'Agents Manager',
+      label: t('navigation.agentsManager'),
       hint: '/agents',
       icon: Bot,
       run: () => navigate('/agents'),
     },
     {
       id: 'skills',
-      label: 'Skills Manager',
+      label: t('navigation.skillsManager'),
       hint: '/skills',
       icon: Sparkles,
       run: () => navigate('/skills'),
     },
     {
       id: 'prompts',
-      label: 'Prompt Library',
+      label: t('navigation.promptLibrary'),
       hint: '/prompts',
       icon: MessageSquareText,
       run: () => navigate('/prompts'),
     },
     {
       id: 'keys',
-      label: 'BYOK Keys Vault',
+      label: t('navigation.byokKeysVault'),
       hint: '/keys',
       icon: KeyRound,
       run: () => navigate('/keys'),
     },
     {
       id: 'docs',
-      label: 'Documentation Reader',
+      label: t('navigation.documentation'),
       hint: '/docs',
       icon: BookOpen,
       run: () => navigate('/docs'),
     },
     {
       id: 'settings',
-      label: 'Open Application Settings',
+      label: t('navigation.openSettings'),
       hint: '⌘,',
       icon: Settings,
       run: () => setSettingsOpen(true),
     },
     {
+      id: 'lang-en',
+      label: 'Language: English',
+      hint: language === 'en' ? t('common.active') : 'en',
+      icon: Languages,
+      run: () => setLanguage('en'),
+    },
+    {
+      id: 'lang-ta',
+      label: 'மொழி: தமிழ் (Tamil)',
+      hint: language === 'ta' ? t('common.active') : 'ta',
+      icon: Languages,
+      run: () => setLanguage('ta'),
+    },
+    {
       id: 'theme-dark',
-      label: 'Theme: Dark (Deep Obsidian)',
-      hint: theme === 'dark' ? 'Active' : 'Theme',
+      label: `${t('navigation.themeLabel')}: ${t('settings.themeDarkName')}`,
+      hint: theme === 'dark' ? t('common.active') : t('navigation.themeLabel'),
       icon: Moon,
       run: () => setTheme('dark'),
     },
     {
       id: 'theme-light',
-      label: 'Theme: Light (Crisp Studio)',
-      hint: theme === 'light' ? 'Active' : 'Theme',
+      label: `${t('navigation.themeLabel')}: ${t('settings.themeLightName')}`,
+      hint: theme === 'light' ? t('common.active') : t('navigation.themeLabel'),
       icon: Sun,
       run: () => setTheme('light'),
     },
     {
       id: 'theme-abyss',
-      label: 'Theme: Abyss (Deep Trench Navy)',
-      hint: theme === 'abyss' ? 'Active' : 'Theme',
+      label: `${t('navigation.themeLabel')}: ${t('settings.themeAbyssName')}`,
+      hint: theme === 'abyss' ? t('common.active') : t('navigation.themeLabel'),
       icon: Waves,
       run: () => setTheme('abyss'),
     },
     {
       id: 'theme-paper',
-      label: 'Theme: Paper (Warm Editorial)',
-      hint: theme === 'paper' ? 'Active' : 'Theme',
+      label: `${t('navigation.themeLabel')}: ${t('settings.themePaperName')}`,
+      hint: theme === 'paper' ? t('common.active') : t('navigation.themeLabel'),
       icon: ScrollText,
       run: () => setTheme('paper'),
     },
     ...(wsData?.workspaces || []).map((w) => ({
       id: w.id,
-      label: `Open Workspace: ${w.name}`,
+      label: t('navigation.openWorkspacePrefix', { name: w.name }),
       hint: w.rootPath,
       icon: FolderKanban,
       run: () => navigate(`/workspace/${w.id}`),
@@ -151,13 +168,13 @@ export const QuickSwitcherModal: React.FC = () => {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to workspace, agents, themes, or settings..."
+            placeholder={t('navigation.searchPlaceholder')}
             className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
           />
           <button
             type="button"
             onClick={() => setQuickSwitcherOpen(false)}
-            aria-label="Close quick switcher"
+            aria-label={t('common.closeQuickSwitcher')}
             className="rounded p-1 text-text-muted hover:bg-bg-interactive hover:text-text-primary"
           >
             <X className="h-4 w-4" />
@@ -166,7 +183,9 @@ export const QuickSwitcherModal: React.FC = () => {
 
         <div className="max-h-80 overflow-y-auto p-1.5">
           {actions.length === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-text-muted">No matching commands</p>
+            <p className="px-3 py-6 text-center text-xs text-text-muted">
+              {t('navigation.quickSwitcherEmpty')}
+            </p>
           ) : (
             actions.map((item) => {
               const Icon = item.icon;

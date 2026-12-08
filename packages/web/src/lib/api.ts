@@ -1,3 +1,5 @@
+import { translate } from '@/i18n/core';
+import { useAppStore } from '@/store/useAppStore';
 import type {
   Agent,
   ByokProviderInfo,
@@ -14,8 +16,13 @@ import type {
 } from '@/types/padai';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const lang = useAppStore.getState().language;
   const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Padai-Lang': lang,
+      ...(init?.headers || {}),
+    },
     ...init,
   });
   const data = await res.json().catch(() => ({}));
@@ -23,7 +30,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     const msg =
       typeof data?.error === 'string'
         ? data.error
-        : data?.error?.formErrors?.[0] || `HTTP ${res.status}`;
+        : data?.error?.formErrors?.[0] || translate(lang, 'errors.httpError', { status: res.status });
     throw new Error(msg);
   }
   return data as T;

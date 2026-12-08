@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, FileCode, Folder } from 'lucide-react';
+import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
 import type { FileTreeNode } from '@/types/padai';
 
@@ -14,11 +15,14 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
   depth = 0,
   onSelectFile,
 }) => {
+  const { t } = useTranslation();
   const [openDirs, setOpenDirs] = useState<Record<string, boolean>>({});
 
   if (nodes.length === 0 && depth === 0) {
     return (
-      <p className="px-2 py-3 text-xs text-text-muted">No files detected in repository.</p>
+      <p className="px-2 py-3 text-xs leading-relaxed text-text-muted">
+        {t('dashboard.noFilesDetected')}
+      </p>
     );
   }
 

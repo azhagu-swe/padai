@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
+import { useAppStore } from '@/store/useAppStore';
 
 interface WebTerminalProps {
   workspaceId: string;
@@ -9,6 +10,7 @@ interface WebTerminalProps {
 
 export const WebTerminal: React.FC<WebTerminalProps> = ({ workspaceId }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const language = useAppStore((s) => s.language);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -31,7 +33,9 @@ export const WebTerminal: React.FC<WebTerminalProps> = ({ workspaceId }) => {
     fitAddon.fit();
 
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${proto}//${window.location.host}/ws/terminal?workspaceId=${encodeURIComponent(workspaceId)}`);
+    const ws = new WebSocket(
+      `${proto}//${window.location.host}/ws/terminal?workspaceId=${encodeURIComponent(workspaceId)}&lang=${encodeURIComponent(language)}`,
+    );
 
     ws.onmessage = (ev) => {
       term.write(String(ev.data));
@@ -52,7 +56,7 @@ export const WebTerminal: React.FC<WebTerminalProps> = ({ workspaceId }) => {
       ws.close();
       term.dispose();
     };
-  }, [workspaceId]);
+  }, [workspaceId, language]);
 
   return <div ref={containerRef} className="h-full min-h-[260px] w-full overflow-hidden rounded-lg bg-bg-terminal p-1" />;
 };

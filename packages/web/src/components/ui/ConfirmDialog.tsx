@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { useTranslation } from '@/i18n/useTranslation';
 import { Modal } from './Modal';
 
 interface ConfirmDialogProps {
@@ -16,11 +17,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   open,
   title,
   description,
-  confirmLabel = 'Delete',
+  confirmLabel,
   busy = false,
   onConfirm,
   onCancel,
 }) => {
+  const { t } = useTranslation();
   return (
     <Modal open={open} onClose={onCancel} title={title} maxWidthClass="max-w-md">
       <div className="space-y-4 p-5">
@@ -36,17 +38,17 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="min-h-[38px] rounded border border-border-hairline bg-bg-elevated px-4 text-xs font-medium text-text-primary hover:bg-bg-interactive disabled:opacity-50"
+            className="min-h-[38px] rounded border border-border-hairline bg-bg-elevated px-4 text-xs font-medium leading-relaxed text-text-primary hover:bg-bg-interactive disabled:opacity-50"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={onConfirm}
-            className="min-h-[38px] rounded bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+            className="min-h-[38px] rounded bg-rose-600 px-4 text-xs font-semibold leading-relaxed text-white hover:bg-rose-500 disabled:opacity-50"
           >
-            {busy ? 'Working...' : confirmLabel}
+            {busy ? t('common.working') : (confirmLabel ?? t('common.delete'))}
           </button>
         </footer>
       </div>

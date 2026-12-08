@@ -6,6 +6,7 @@ import { Modal } from '@/components/ui/Modal';
 import { EmptyState, QueryErrorState } from '@/components/ui/QueryStates';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
+import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
 import type { PromptTemplate } from '@/types/padai';
 
@@ -14,6 +15,7 @@ const CATEGORIES = ['all', 'architecture', 'frontend', 'backend', 'testing', 'se
 export const PromptsPage: React.FC = () => {
   const qc = useQueryClient();
   const { pushToast } = useToast();
+  const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [editing, setEditing] = useState<Partial<PromptTemplate> | null>(null);
@@ -117,21 +119,21 @@ export const PromptsPage: React.FC = () => {
       {/* Top App Bar */}
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border-hairline bg-bg-surface px-4 sm:px-6">
         <div className="flex items-center gap-3 min-w-0">
-          <h1 className="font-[var(--font-display)] text-lg font-semibold tracking-tight text-text-primary truncate">
-            Prompt Library
+          <h1 className="font-[var(--font-display)] text-lg font-semibold leading-relaxed tracking-tight text-text-primary truncate">
+            {t('dashboard.promptsTitle')}
           </h1>
           <span className="hidden sm:inline-flex rounded-full border border-border-hairline bg-bg-elevated px-2.5 py-0.5 font-mono text-xs text-text-secondary tabular-nums">
-            {allPrompts.length} templates
+            {t('common.itemsCount', { count: allPrompts.length })}
           </span>
         </div>
 
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-gold px-3.5 text-xs sm:text-sm font-semibold text-on-gold hover:bg-gold-hover transition-colors"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-gold px-3.5 text-xs sm:text-sm font-semibold leading-relaxed text-on-gold hover:bg-gold-hover transition-colors"
         >
           <Plus className="h-4 w-4" />
-          <span>Create Prompt</span>
+          <span>{t('common.create')}</span>
         </button>
       </div>
 
@@ -143,7 +145,7 @@ export const PromptsPage: React.FC = () => {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter prompts by title, tag, or content..."
+            placeholder={t('common.search')}
             className="min-h-[38px] w-full rounded-lg border border-border-hairline bg-bg-surface pl-9 pr-3 text-xs sm:text-sm text-text-primary placeholder:text-text-muted focus:border-gold focus:outline-none"
           />
         </div>

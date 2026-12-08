@@ -4,6 +4,7 @@ import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { skills } from '../db/schema.js';
+import { formatZodValidationMessage, resolveRequestLocale, tServer } from '../i18n/index.js';
 
 const skillSchema = z.object({
   name: z.string().min(1).max(120),
@@ -48,10 +49,11 @@ skillsRouter.get('/', (c) => {
 });
 
 skillsRouter.post('/', async (c) => {
+  const locale = resolveRequestLocale(c);
   const body = await c.req.json();
   const parsed = skillSchema.safeParse(body);
   if (!parsed.success) {
-    return c.json({ error: parsed.error.flatten() }, 400);
+    return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
   }
   const now = Date.now();
   const id = `skill-${crypto.randomUUID().slice(0, 8)}`;
@@ -76,13 +78,14 @@ skillsRouter.post('/', async (c) => {
 });
 
 skillsRouter.put('/:id', async (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const existing = db.select().from(skills).where(eq(skills.id, id)).get();
-  if (!existing) return c.json({ error: 'Skill not found' }, 404);
+  if (!existing) return c.json({ error: tServer(locale, 'errors.skillNotFound') }, 404);
 
   const body = await c.req.json();
   const parsed = skillSchema.partial().safeParse(body);
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   const updated = {
     name: parsed.data.name?.trim() ?? existing.name,
@@ -104,9 +107,10 @@ skillsRouter.put('/:id', async (c) => {
 });
 
 skillsRouter.delete('/:id', (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const existing = db.select().from(skills).where(eq(skills.id, id)).get();
-  if (!existing) return c.json({ error: 'Skill not found' }, 404);
+  if (!existing) return c.json({ error: tServer(locale, 'errors.skillNotFound') }, 404);
   db.delete(skills).where(eq(skills.id, id)).run();
   return c.json({ ok: true });
 });

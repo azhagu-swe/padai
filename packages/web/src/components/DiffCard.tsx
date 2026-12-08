@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { diffLines } from 'diff';
 import { Check, Columns2, Copy, FileCode2, Rows2, X } from 'lucide-react';
+import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
 import type { DiffArtifact } from '@/types/padai';
 
@@ -10,6 +11,7 @@ interface DiffCardProps {
 }
 
 export const DiffCard: React.FC<DiffCardProps> = ({ artifact, onAction }) => {
+  const { t } = useTranslation();
   const [viewMode, setViewMode] = useState<'unified' | 'split'>('unified');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -80,10 +82,10 @@ export const DiffCard: React.FC<DiffCardProps> = ({ artifact, onAction }) => {
                   ? 'bg-bg-interactive text-text-primary'
                   : 'text-text-muted hover:text-text-primary',
               )}
-              title="Unified diff"
+              title={t('dashboard.unifiedView')}
             >
               <Rows2 className="h-3 w-3" />
-              <span>Unified</span>
+              <span>{t('dashboard.unifiedView')}</span>
             </button>
             <button
               type="button"
@@ -94,10 +96,10 @@ export const DiffCard: React.FC<DiffCardProps> = ({ artifact, onAction }) => {
                   ? 'bg-bg-interactive text-text-primary'
                   : 'text-text-muted hover:text-text-primary',
               )}
-              title="Split diff"
+              title={t('dashboard.splitView')}
             >
               <Columns2 className="h-3 w-3" />
-              <span>Split</span>
+              <span>{t('dashboard.splitView')}</span>
             </button>
           </div>
 
@@ -107,7 +109,7 @@ export const DiffCard: React.FC<DiffCardProps> = ({ artifact, onAction }) => {
             className="inline-flex min-h-[28px] items-center gap-1 rounded border border-border-hairline bg-bg-interactive px-2 text-[11px] font-medium text-text-secondary hover:border-gold/50 hover:text-text-primary"
           >
             <Copy className="h-3 w-3" />
-            <span>{copied ? 'Copied' : 'Copy Diff'}</span>
+            <span>{copied ? t('common.copied') : t('common.copy')}</span>
           </button>
 
           {artifact.status === 'pending' ? (
@@ -119,7 +121,7 @@ export const DiffCard: React.FC<DiffCardProps> = ({ artifact, onAction }) => {
                 className="flex min-h-[28px] items-center gap-1 rounded bg-emerald-500 px-2.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" />
-                <span>Accept</span>
+                <span>{t('common.accept')}</span>
               </button>
               <button
                 type="button"
@@ -128,7 +130,7 @@ export const DiffCard: React.FC<DiffCardProps> = ({ artifact, onAction }) => {
                 className="flex min-h-[28px] items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-2.5 text-xs font-semibold text-status-danger hover:bg-rose-500/20 disabled:opacity-50"
               >
                 <X className="h-3.5 w-3.5" />
-                <span>Reject</span>
+                <span>{t('common.reject')}</span>
               </button>
             </>
           ) : (

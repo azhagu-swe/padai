@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
 import { simpleGit } from 'simple-git';
+import { tServer, type ServerLocale } from '../i18n/index.js';
 
 export interface FileTreeNode {
   name: string;
@@ -25,12 +26,16 @@ const IGNORED_NAMES = new Set([
   'target',
 ]);
 
-export function resolveSafeWorkspacePath(rootPath: string, relativePath: string): string {
+export function resolveSafeWorkspacePath(
+  rootPath: string,
+  relativePath: string,
+  locale: ServerLocale = 'en',
+): string {
   const root = path.resolve(rootPath);
   const candidate = path.resolve(root, relativePath);
   const rel = path.relative(root, candidate);
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
-    throw new Error(`Path escapes workspace root: ${relativePath}`);
+    throw new Error(tServer(locale, 'errors.pathEscapesRoot', { path: relativePath }));
   }
   return candidate;
 }
@@ -159,10 +164,14 @@ export async function buildWorkspaceFileTree(rootPath: string, maxDepth = 4): Pr
   return readDir(resolvedRoot, 0);
 }
 
-export function readWorkspaceFile(rootPath: string, relativePath: string): string {
-  const full = resolveSafeWorkspacePath(rootPath, relativePath);
+export function readWorkspaceFile(
+  rootPath: string,
+  relativePath: string,
+  locale: ServerLocale = 'en',
+): string {
+  const full = resolveSafeWorkspacePath(rootPath, relativePath, locale);
   if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) {
-    throw new Error(`File not found: ${relativePath}`);
+    throw new Error(tServer(locale, 'errors.fileNotFound', { path: relativePath }));
   }
   const stat = fs.statSync(full);
   if (stat.size > 256 * 1024) {

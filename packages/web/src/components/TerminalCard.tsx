@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, Play, Shield, SkipForward, Terminal } from 'lucide-react';
+import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
 import type { TerminalArtifact } from '@/types/padai';
 
@@ -9,6 +10,7 @@ interface TerminalCardProps {
 }
 
 export const TerminalCard: React.FC<TerminalCardProps> = ({ artifact, onAction }) => {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -45,14 +47,14 @@ export const TerminalCard: React.FC<TerminalCardProps> = ({ artifact, onAction }
             <ChevronRight className="h-3.5 w-3.5 text-text-muted shrink-0" />
           )}
           <Shield className={cn('h-4 w-4 shrink-0', isPending ? 'text-gold' : 'text-sky-accent')} />
-          <span className="text-xs font-semibold text-text-primary">
-            {isPending ? 'Approval Required: Terminal Execution' : 'Terminal Command'}
+          <span className="text-xs font-semibold leading-relaxed text-text-primary">
+            {isPending ? t('dashboard.approvalRequiredTerminal') : t('dashboard.terminalCommand')}
           </span>
         </button>
 
         {isPending ? (
           <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold-soft px-2.5 py-0.5 text-[11px] font-semibold text-gold">
-            Pending Gate
+            {t('dashboard.pendingGate')}
           </span>
         ) : (
           <span
@@ -65,7 +67,9 @@ export const TerminalCard: React.FC<TerminalCardProps> = ({ artifact, onAction }
                   : 'border-border-hairline bg-bg-surface text-text-muted',
             )}
           >
-            {artifact.status === 'ran' ? `PASS • exit ${artifact.exitCode ?? 0}` : 'skipped'}
+            {artifact.status === 'ran'
+              ? t('dashboard.terminalRanPass', { code: artifact.exitCode ?? 0 })
+              : t('dashboard.terminalSkipped')}
           </span>
         )}
       </div>
@@ -97,7 +101,7 @@ export const TerminalCard: React.FC<TerminalCardProps> = ({ artifact, onAction }
                 className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-border-hairline bg-bg-surface px-3 text-xs font-medium text-text-secondary hover:bg-bg-interactive disabled:opacity-50"
               >
                 <SkipForward className="h-3.5 w-3.5" />
-                <span>Skip</span>
+                <span>{t('common.skip')}</span>
               </button>
               <button
                 type="button"
@@ -106,7 +110,7 @@ export const TerminalCard: React.FC<TerminalCardProps> = ({ artifact, onAction }
                 className="inline-flex min-h-[34px] items-center gap-1.5 rounded bg-gold px-3.5 text-xs font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" />
-                <span>{busy ? 'Running...' : 'Run Command'}</span>
+                <span>{busy ? t('common.working') : t('common.run')}</span>
               </button>
             </footer>
           )}

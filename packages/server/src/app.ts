@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { resolveRequestLocale, tServer } from './i18n/index.js';
 import { ensureSeedData } from './db/seed.js';
 import { agentsRouter } from './routes/agents.js';
 import { byokRouter } from './routes/byok.js';
@@ -21,10 +22,11 @@ export function createApp() {
   app.use('/api/*', cors());
 
   app.onError((err, c) => {
+    const locale = resolveRequestLocale(c);
     console.error('[PadAI API Error]', err);
     return c.json(
       {
-        error: err instanceof Error ? err.message : 'Internal server error',
+        error: err instanceof Error ? err.message : tServer(locale, 'errors.internalServer'),
       },
       500,
     );

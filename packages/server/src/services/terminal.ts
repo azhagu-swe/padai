@@ -1,7 +1,12 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { WebSocket } from 'ws';
+import { tServer, type ServerLocale } from '../i18n/index.js';
 
-export function attachTerminalSocket(ws: WebSocket, cwd: string): void {
+export function attachTerminalSocket(
+  ws: WebSocket,
+  cwd: string,
+  locale: ServerLocale = 'en',
+): void {
   const isWin = process.platform === 'win32';
   const shell = isWin ? 'powershell.exe' : process.env.SHELL || '/bin/sh';
   const args = isWin ? ['-NoLogo'] : ['-i'];
@@ -14,12 +19,16 @@ export function attachTerminalSocket(ws: WebSocket, cwd: string): void {
       stdio: 'pipe',
     });
   } catch (err) {
-    ws.send(`\r\n\x1b[31mFailed to spawn shell in ${cwd}: ${err instanceof Error ? err.message : String(err)}\x1b[0m\r\n`);
+    const errText = tServer(locale, 'errors.terminalSpawnFailed', {
+      cwd,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    ws.send(`\r\n\x1b[31m${errText}\x1b[0m\r\n`);
     ws.close();
     return;
   }
 
-  ws.send(`\x1b[38;5;214mPadAI Terminal\x1b[0m \x1b[2m(${cwd})\x1b[0m\r\n`);
+  ws.send(`\x1b[38;5;214m${tServer(locale, 'errors.terminalBanner')}\x1b[0m \x1b[2m(${cwd})\x1b[0m\r\n`);
 
   const onData = (chunk: Buffer) => {
     if (ws.readyState === 1) {
@@ -32,7 +41,7 @@ export function attachTerminalSocket(ws: WebSocket, cwd: string): void {
 
   proc.on('exit', (code) => {
     if (ws.readyState === 1) {
-      ws.send(`\r\n\x1b[2m[Process exited with code ${code ?? 0}]\x1b[0m\r\n`);
+      ws.send(`\r\n\x1b[2m${tServer(locale, 'errors.terminalExited', { code: code ?? 0 })}\x1b[0m\r\n`);
       ws.close();
     }
   });

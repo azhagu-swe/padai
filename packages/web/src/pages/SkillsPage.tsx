@@ -6,6 +6,7 @@ import { Modal } from '@/components/ui/Modal';
 import { EmptyState, QueryErrorState } from '@/components/ui/QueryStates';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
+import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
 import type { Skill } from '@/types/padai';
 
@@ -53,6 +54,7 @@ function renderSimpleMarkdown(md: string): React.ReactNode {
 export const SkillsPage: React.FC = () => {
   const qc = useQueryClient();
   const { pushToast } = useToast();
+  const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [toolFilter, setToolFilter] = useState<string>('all');
   const [editing, setEditing] = useState<Partial<Skill> | null>(null);
@@ -154,7 +156,7 @@ export const SkillsPage: React.FC = () => {
           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-gold px-3.5 text-xs sm:text-sm font-semibold text-on-gold hover:bg-gold-hover transition-colors"
         >
           <Plus className="h-4 w-4" />
-          <span>Create Skill</span>
+          <span>{t('common.create')}</span>
         </button>
       </div>
 
@@ -166,7 +168,7 @@ export const SkillsPage: React.FC = () => {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter skills by name, slug, or description..."
+            placeholder={t('common.search')}
             className="min-h-[38px] w-full rounded-lg border border-border-hairline bg-bg-surface pl-9 pr-3 text-xs sm:text-sm text-text-primary placeholder:text-text-muted focus:border-gold focus:outline-none"
           />
         </div>

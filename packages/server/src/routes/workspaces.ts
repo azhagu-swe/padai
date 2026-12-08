@@ -9,6 +9,7 @@ import { simpleGit } from 'simple-git';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { messages, workspaces } from '../db/schema.js';
+import { formatZodValidationMessage, resolveRequestLocale, tServer } from '../i18n/index.js';
 import { runOrchestration, type MessageArtifact } from '../services/orchestrator.js';
 import { scanRepository } from '../services/scanner.js';
 import {
@@ -80,18 +81,23 @@ workspacesRouter.get('/', (c) => {
 });
 
 workspacesRouter.get('/browse-dirs', (c) => {
+  const locale = resolveRequestLocale(c);
   const target = c.req.query('path');
   try {
     return c.json(listLocalDirectories(target));
   } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : 'Unable to list directories' }, 400);
+    return c.json(
+      { error: err instanceof Error ? err.message : tServer(locale, 'errors.dirListFailed') },
+      400,
+    );
   }
 });
 
 workspacesRouter.post('/init', async (c) => {
+  const locale = resolveRequestLocale(c);
   const body = await c.req.json();
   const parsed = initSchema.safeParse(body);
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   let targetPath: string;
   let gitRemote: string | null = null;
@@ -99,12 +105,12 @@ workspacesRouter.post('/init', async (c) => {
   if (parsed.data.mode === 'local') {
     targetPath = path.resolve(parsed.data.localPath.trim());
     if (!fs.existsSync(targetPath) || !fs.statSync(targetPath).isDirectory()) {
-      return c.json({ error: `Folder does not exist: ${targetPath}` }, 400);
+      return c.json({ error: tServer(locale, 'errors.folderNotExist', { path: targetPath }) }, 400);
     }
   } else {
     const parent = path.resolve(parsed.data.parentDir.trim());
     if (!fs.existsSync(parent) || !fs.statSync(parent).isDirectory()) {
-      return c.json({ error: `Parent directory does not exist: ${parent}` }, 400);
+      return c.json({ error: tServer(locale, 'errors.parentDirNotExist', { path: parent }) }, 400);
     }
     const folder = parsed.data.folderName?.trim() || deriveRepoFolderName(parsed.data.gitUrl);
     targetPath = path.join(parent, folder);
@@ -112,7 +118,10 @@ workspacesRouter.post('/init', async (c) => {
     const cloneId = parsed.data.cloneId || crypto.randomUUID();
 
     if (fs.existsSync(targetPath) && fs.readdirSync(targetPath).length > 0) {
-      return c.json({ error: `Target directory already exists and is not empty: ${targetPath}` }, 400);
+      return c.json(
+        { error: tServer(locale, 'errors.targetDirNotEmpty', { path: targetPath }) },
+        400,
+      );
     }
 
     try {
@@ -123,7 +132,7 @@ workspacesRouter.post('/init', async (c) => {
             cloneId,
             stage,
             progress,
-            message: `${stage}: ${progress}% (${processed}/${total})`,
+            message: tServer(locale, 'common.cloneProgress', { stage, progress, processed, total }),
           });
         },
       });
@@ -133,10 +142,10 @@ workspacesRouter.post('/init', async (c) => {
         cloneId,
         stage: 'complete',
         progress: 100,
-        message: 'Clone completed successfully.',
+        message: tServer(locale, 'common.cloneCompleted'),
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Git clone failed';
+      const msg = err instanceof Error ? err.message : tServer(locale, 'errors.gitCloneFailed');
       wsHub.broadcast({ type: 'clone:error', cloneId, error: msg });
       return c.json({ error: msg }, 400);
     }
@@ -189,9 +198,10 @@ workspacesRouter.post('/init', async (c) => {
 });
 
 workspacesRouter.get('/:id', (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const row = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
-  if (!row) return c.json({ error: 'Workspace not found' }, 404);
+  if (!row) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
 
   db.update(workspaces).set({ lastOpenedAt: Date.now() }).where(eq(workspaces.id, id)).run();
 
@@ -212,9 +222,10 @@ workspacesRouter.get('/:id', (c) => {
 });
 
 workspacesRouter.post('/:id/rescan', (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const row = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
-  if (!row) return c.json({ error: 'Workspace not found' }, 404);
+  if (!row) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
 
   const scan = scanRepository(row.rootPath);
   db.update(workspaces)
@@ -226,13 +237,14 @@ workspacesRouter.post('/:id/rescan', (c) => {
 });
 
 workspacesRouter.put('/:id/squad', async (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const existing = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
-  if (!existing) return c.json({ error: 'Workspace not found' }, 404);
+  if (!existing) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
 
   const body = await c.req.json();
   const parsed = squadSchema.safeParse(body);
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   db.update(workspaces)
     .set({
@@ -257,9 +269,10 @@ workspacesRouter.put('/:id/squad', async (c) => {
 });
 
 workspacesRouter.get('/:id/files', async (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const row = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
-  if (!row) return c.json({ error: 'Workspace not found' }, 404);
+  if (!row) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
   if (!fs.existsSync(row.rootPath)) return c.json({ tree: [], branch: null });
 
   const [tree, branch] = await Promise.all([
@@ -270,16 +283,20 @@ workspacesRouter.get('/:id/files', async (c) => {
 });
 
 workspacesRouter.get('/:id/file', (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const relPath = c.req.query('path') || '';
   const row = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
-  if (!row) return c.json({ error: 'Workspace not found' }, 404);
+  if (!row) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
 
   try {
-    const content = readWorkspaceFile(row.rootPath, relPath);
+    const content = readWorkspaceFile(row.rootPath, relPath, locale);
     return c.json({ path: relPath, content });
   } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : 'Unable to read file' }, 400);
+    return c.json(
+      { error: err instanceof Error ? err.message : tServer(locale, 'errors.fileReadFailed') },
+      400,
+    );
   }
 });
 
@@ -298,10 +315,11 @@ workspacesRouter.get('/:id/messages', (c) => {
 });
 
 workspacesRouter.delete('/:id/messages', (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const channel = c.req.query('channel');
   const existing = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
-  if (!existing) return c.json({ error: 'Workspace not found' }, 404);
+  if (!existing) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
 
   const condition = channel
     ? and(eq(messages.workspaceId, id), eq(messages.channel, channel))
@@ -311,6 +329,7 @@ workspacesRouter.delete('/:id/messages', (c) => {
 });
 
 workspacesRouter.post('/:id/chat', async (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const body = await c.req.json();
   const parsed = z
@@ -320,22 +339,24 @@ workspacesRouter.post('/:id/chat', async (c) => {
     })
     .safeParse(body);
 
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   // Fire orchestration asynchronously so HTTP returns promptly and WebSocket streams deltas
   void runOrchestration({
     workspaceId: id,
     channel: parsed.data.channel,
     prompt: parsed.data.prompt,
+    locale,
   });
 
   return c.json({ ok: true, accepted: true }, 202);
 });
 
 workspacesRouter.post('/:id/artifacts/diff', async (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const ws = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
-  if (!ws) return c.json({ error: 'Workspace not found' }, 404);
+  if (!ws) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
 
   const body = await c.req.json();
   const parsed = z
@@ -345,15 +366,15 @@ workspacesRouter.post('/:id/artifacts/diff', async (c) => {
       action: z.enum(['accept', 'reject']),
     })
     .safeParse(body);
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   const msg = db.select().from(messages).where(eq(messages.id, parsed.data.messageId)).get();
-  if (!msg) return c.json({ error: 'Message not found' }, 404);
+  if (!msg) return c.json({ error: tServer(locale, 'errors.messageNotFound') }, 404);
 
   const artifacts = JSON.parse(msg.artifacts || '[]') as MessageArtifact[];
   const target = artifacts.find((a) => a.id === parsed.data.artifactId && a.kind === 'diff');
   if (!target || target.kind !== 'diff') {
-    return c.json({ error: 'Diff artifact not found' }, 404);
+    return c.json({ error: tServer(locale, 'errors.diffArtifactNotFound') }, 404);
   }
 
   if (parsed.data.action === 'accept') {
@@ -372,9 +393,10 @@ workspacesRouter.post('/:id/artifacts/diff', async (c) => {
 });
 
 workspacesRouter.post('/:id/artifacts/terminal', async (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const ws = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
-  if (!ws) return c.json({ error: 'Workspace not found' }, 404);
+  if (!ws) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
 
   const body = await c.req.json();
   const parsed = z
@@ -384,15 +406,15 @@ workspacesRouter.post('/:id/artifacts/terminal', async (c) => {
       action: z.enum(['run', 'skip']),
     })
     .safeParse(body);
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   const msg = db.select().from(messages).where(eq(messages.id, parsed.data.messageId)).get();
-  if (!msg) return c.json({ error: 'Message not found' }, 404);
+  if (!msg) return c.json({ error: tServer(locale, 'errors.messageNotFound') }, 404);
 
   const artifacts = JSON.parse(msg.artifacts || '[]') as MessageArtifact[];
   const target = artifacts.find((a) => a.id === parsed.data.artifactId && a.kind === 'terminal');
   if (!target || target.kind !== 'terminal') {
-    return c.json({ error: 'Terminal artifact not found' }, 404);
+    return c.json({ error: tServer(locale, 'errors.terminalArtifactNotFound') }, 404);
   }
 
   if (parsed.data.action === 'skip') {
@@ -405,13 +427,13 @@ workspacesRouter.post('/:id/artifacts/terminal', async (c) => {
         timeout: 30_000,
         maxBuffer: 1024 * 512,
       });
-      target.output = [stdout, stderr].filter(Boolean).join('\n').trim() || '(no output)';
+      target.output = [stdout, stderr].filter(Boolean).join('\n').trim() || tServer(locale, 'common.noOutput');
       target.exitCode = 0;
     } catch (err: unknown) {
       const execErr = err as { stdout?: string; stderr?: string; code?: number; message?: string };
       target.output =
         [execErr.stdout, execErr.stderr, execErr.message].filter(Boolean).join('\n').trim() ||
-        'Command failed';
+        tServer(locale, 'common.commandFailed');
       target.exitCode = typeof execErr.code === 'number' ? execErr.code : 1;
     }
   }

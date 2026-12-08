@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { byokKeys } from '../db/schema.js';
+import { formatZodValidationMessage, resolveRequestLocale, tServer } from '../i18n/index.js';
 import {
   fetchOllamaModels,
   getCredentialForProvider,
@@ -23,10 +24,12 @@ const verifySchema = z.object({
 export const byokRouter = new Hono();
 
 byokRouter.get('/', (c) => {
+  const locale = resolveRequestLocale(c);
   const providers = (Object.keys(PROVIDER_CATALOG) as ProviderId[]).map((provider) => {
     const row = db.select().from(byokKeys).where(eq(byokKeys.provider, provider)).get();
     const envFallback = !row ? getCredentialForProvider(provider) : null;
     const catalog = PROVIDER_CATALOG[provider];
+    const providerLabelKey = `providers.${provider}Label` as const;
     let maskedKey = '';
     if (row && row.encryptedSecret) {
       const cred = getCredentialForProvider(provider);
@@ -37,7 +40,7 @@ byokRouter.get('/', (c) => {
 
     return {
       provider,
-      label: catalog.label,
+      label: tServer(locale, providerLabelKey),
       models: catalog.models,
       defaultModel: row?.defaultModel || catalog.defaultModel,
       baseUrl: row?.baseUrl || catalog.defaultBaseUrl || null,
@@ -54,16 +57,17 @@ byokRouter.get('/', (c) => {
 });
 
 byokRouter.get('/ollama/models', async (c) => {
+  const locale = resolveRequestLocale(c);
   const baseUrl = c.req.query('baseUrl') || 'http://localhost:11434';
   try {
-    const models = await fetchOllamaModels(baseUrl);
+    const models = await fetchOllamaModels(baseUrl, locale);
     return c.json({ ok: true, models });
   } catch (err) {
     return c.json(
       {
         ok: false,
         models: PROVIDER_CATALOG.ollama.models,
-        error: err instanceof Error ? err.message : 'Unable to reach Ollama',
+        error: err instanceof Error ? err.message : tServer(locale, 'validation.ollamaUnreachable'),
       },
       200,
     );
@@ -71,9 +75,10 @@ byokRouter.get('/ollama/models', async (c) => {
 });
 
 byokRouter.post('/verify', async (c) => {
+  const locale = resolveRequestLocale(c);
   const body = await c.req.json();
   const parsed = verifySchema.safeParse(body);
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   const { provider, apiKey, baseUrl, defaultModel, skipRemoteCheck } = parsed.data;
   const existing = db.select().from(byokKeys).where(eq(byokKeys.provider, provider)).get();
@@ -89,12 +94,12 @@ byokRouter.post('/verify', async (c) => {
   let verificationError: string | undefined;
 
   if (!skipRemoteCheck) {
-    const check = await verifyProviderCredential(provider, effectiveSecret, defaultModel, baseUrl);
+    const check = await verifyProviderCredential(provider, effectiveSecret, defaultModel, baseUrl, locale);
     verified = check.ok;
     models = check.models;
     verificationError = check.error;
     if (!check.ok) {
-      return c.json({ ok: false, error: check.error || 'Verification failed' }, 400);
+      return c.json({ ok: false, error: check.error || tServer(locale, 'validation.verificationFailed') }, 400);
     }
   }
 

@@ -5,6 +5,7 @@ import {
   Check,
   FolderKanban,
   KeyRound,
+  Languages,
   MessageSquareText,
   Palette,
   PanelLeft,
@@ -13,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from '@/components/ui/Modal';
+import { LOCALE_LIST } from '@/i18n/locales';
+import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
 import { useAppStore, type ThemeMode } from '@/store/useAppStore';
 
@@ -67,6 +70,7 @@ const THEME_CARDS: ThemeCardSpec[] = [
 
 export const SettingsModal: React.FC = () => {
   const navigate = useNavigate();
+  const { t, language, setLanguage } = useTranslation();
   const {
     settingsOpen,
     setSettingsOpen,
@@ -80,6 +84,13 @@ export const SettingsModal: React.FC = () => {
     setComposerCompact,
   } = useAppStore();
 
+  const themeLabels: Record<ThemeMode, { label: string; subtitle: string }> = {
+    dark: { label: t('settings.themeDarkName'), subtitle: t('settings.themeDarkSub') },
+    light: { label: t('settings.themeLightName'), subtitle: t('settings.themeLightSub') },
+    abyss: { label: t('settings.themeAbyssName'), subtitle: t('settings.themeAbyssSub') },
+    paper: { label: t('settings.themePaperName'), subtitle: t('settings.themePaperSub') },
+  };
+
   const jumpTo = (path: string) => {
     setSettingsOpen(false);
     navigate(path);
@@ -89,21 +100,72 @@ export const SettingsModal: React.FC = () => {
     <Modal
       open={settingsOpen}
       onClose={() => setSettingsOpen(false)}
-      title="Application Settings"
-      subtitle="Appearance, workspace rails, and quick setup (⌘,)"
+      title={t('settings.title')}
+      subtitle={t('settings.subtitle')}
       icon={<Settings className="h-4 w-4 text-gold" />}
       maxWidthClass="max-w-xl"
     >
       <div className="space-y-6 overflow-y-auto p-5">
+        {/* Language / மொழி Switcher */}
+        <section>
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
+              <Languages className="h-3.5 w-3.5 text-gold" />
+              <span>{t('settings.languageSection')}</span>
+            </div>
+            <span className="font-mono text-[11px] text-text-muted">
+              {language === 'ta' ? 'தமிழ்' : 'English'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label={t('settings.languageSection')}>
+            {LOCALE_LIST.map((loc) => {
+              const active = language === loc.id;
+              return (
+                <button
+                  key={loc.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setLanguage(loc.id)}
+                  className={cn(
+                    'flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-all',
+                    active
+                      ? 'border-gold bg-gold-soft ring-1 ring-gold/40'
+                      : 'border-border-hairline bg-bg-elevated hover:border-gold/50',
+                  )}
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold leading-relaxed text-text-primary">
+                      {loc.nativeLabel}
+                    </div>
+                    <div className="text-[11px] leading-relaxed text-text-muted">
+                      {loc.description}
+                    </div>
+                  </div>
+                  {active && (
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-on-gold">
+                      <Check className="h-3 w-3" />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-text-muted">
+            {t('settings.languageAutoNote')}
+          </p>
+        </section>
+
         {/* Theme Mode Picker */}
         <section>
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
               <Palette className="h-3.5 w-3.5 text-gold" />
-              <span>Color Theme</span>
+              <span>{t('settings.themeSection')}</span>
             </div>
             <span className="font-mono text-[11px] text-text-muted capitalize">
-              Active: {theme}
+              {t('settings.activeTheme', { theme: themeLabels[theme].label })}
             </span>
           </div>
 
@@ -146,8 +208,12 @@ export const SettingsModal: React.FC = () => {
 
                   <div className="flex items-center justify-between gap-1">
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-text-primary">{card.label}</div>
-                      <div className="truncate text-[10px] text-text-muted">{card.subtitle}</div>
+                      <div className="text-xs font-semibold text-text-primary">
+                        {themeLabels[card.id].label}
+                      </div>
+                      <div className="truncate text-[10px] text-text-muted">
+                        {themeLabels[card.id].subtitle}
+                      </div>
                     </div>
                     {active && (
                       <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gold text-on-gold">
@@ -165,17 +231,17 @@ export const SettingsModal: React.FC = () => {
         <section className="space-y-2.5">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
             <PanelLeft className="h-3.5 w-3.5 text-gold" />
-            <span>Workspace Layout</span>
+            <span>{t('settings.layoutSection')}</span>
           </div>
 
           <div className="divide-y divide-border-subtle rounded-xl border border-border-hairline bg-bg-elevated">
             <label className="flex cursor-pointer items-center justify-between gap-4 px-3.5 py-3">
               <div>
-                <div className="text-xs font-medium text-text-primary">
-                  Collapse Outer Navigation Rail
+                <div className="text-xs font-medium leading-relaxed text-text-primary">
+                  {t('settings.collapseOuterLabel')}
                 </div>
-                <div className="text-[11px] text-text-muted">
-                  Show compact icon rail (70px) for maximum canvas width
+                <div className="text-[11px] leading-relaxed text-text-muted">
+                  {t('settings.collapseOuterDesc')}
                 </div>
               </div>
               <input
@@ -188,11 +254,11 @@ export const SettingsModal: React.FC = () => {
 
             <label className="flex cursor-pointer items-center justify-between gap-4 px-3.5 py-3">
               <div>
-                <div className="text-xs font-medium text-text-primary">
-                  Collapse Inner Workspace Explorer
+                <div className="text-xs font-medium leading-relaxed text-text-primary">
+                  {t('settings.collapseInnerLabel')}
                 </div>
-                <div className="text-[11px] text-text-muted">
-                  Keep Channels, Direct Agents, and Files collapsed inside workspace
+                <div className="text-[11px] leading-relaxed text-text-muted">
+                  {t('settings.collapseInnerDesc')}
                 </div>
               </div>
               <input
@@ -205,9 +271,11 @@ export const SettingsModal: React.FC = () => {
 
             <label className="flex cursor-pointer items-center justify-between gap-4 px-3.5 py-3">
               <div>
-                <div className="text-xs font-medium text-text-primary">Compact Chat Composer</div>
-                <div className="text-[11px] text-text-muted">
-                  Use single-row composer input for more timeline height
+                <div className="text-xs font-medium leading-relaxed text-text-primary">
+                  {t('settings.compactComposerLabel')}
+                </div>
+                <div className="text-[11px] leading-relaxed text-text-muted">
+                  {t('settings.compactComposerDesc')}
                 </div>
               </div>
               <input
@@ -223,16 +291,16 @@ export const SettingsModal: React.FC = () => {
         {/* Quick Catalog & Vault Setup */}
         <section>
           <div className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
-            Quick Setup
+            {t('settings.quickSetupSection')}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {[
-              { label: 'BYOK Keys Vault', path: '/keys', icon: KeyRound },
-              { label: 'Workspaces', path: '/workspace', icon: FolderKanban },
-              { label: 'Squad Agents', path: '/agents', icon: Bot },
-              { label: 'Engineering Skills', path: '/skills', icon: Sparkles },
-              { label: 'Prompt Library', path: '/prompts', icon: MessageSquareText },
-              { label: 'Documentation', path: '/docs', icon: BookOpen },
+              { label: t('navigation.byokKeysVault'), path: '/keys', icon: KeyRound },
+              { label: t('navigation.workspace'), path: '/workspace', icon: FolderKanban },
+              { label: t('navigation.agents'), path: '/agents', icon: Bot },
+              { label: t('navigation.skills'), path: '/skills', icon: Sparkles },
+              { label: t('navigation.promptLibrary'), path: '/prompts', icon: MessageSquareText },
+              { label: t('navigation.docs'), path: '/docs', icon: BookOpen },
             ].map((item) => {
               const Icon = item.icon;
               return (

@@ -4,6 +4,7 @@ import { CheckCircle2, KeyRound, RefreshCw, Rocket, ShieldCheck, Trash2 } from '
 import { useNavigate, useParams } from 'react-router-dom';
 import { QueryErrorState } from '@/components/ui/QueryStates';
 import { useToast } from '@/components/ui/Toast';
+import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { ByokProviderInfo, ProviderId } from '@/types/padai';
@@ -13,6 +14,7 @@ export const ByokPage: React.FC = () => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { pushToast } = useToast();
+  const { t } = useTranslation();
 
   const {
     data: byokData,
@@ -146,14 +148,12 @@ export const ByokPage: React.FC = () => {
               Stage 3 of 4 • BYOK Credentials
             </p>
           )}
-          <h1 className="font-[var(--font-display)] text-2xl font-bold tracking-tight text-text-primary">
-            Bring Your Own Key (BYOK)
+          <h1 className="font-[var(--font-display)] text-2xl font-bold leading-snug tracking-tight text-text-primary">
+            {t('dashboard.byokTitle')}
           </h1>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-text-secondary">
+          <p className="mt-1 flex items-center gap-1.5 text-sm leading-relaxed text-text-secondary">
             <ShieldCheck className="h-4 w-4 text-emerald-accent shrink-0" />
-            <span>
-              Keys are encrypted locally with AES-256-GCM in <code className="font-mono text-xs">~/.padai/padai.db</code> and never leave your machine.
-            </span>
+            <span>{t('dashboard.byokSubtitle')}</span>
           </p>
         </div>
 

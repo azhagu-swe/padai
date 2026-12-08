@@ -15,12 +15,14 @@ import { Modal } from '@/components/ui/Modal';
 import { QueryErrorState } from '@/components/ui/QueryStates';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
+import { useTranslation } from '@/i18n/useTranslation';
 import type { Workspace } from '@/types/padai';
 
 export const WorkspaceInitPage: React.FC = () => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { pushToast } = useToast();
+  const { t } = useTranslation();
 
   const [localPath, setLocalPath] = useState('');
   const [gitUrl, setGitUrl] = useState('');
@@ -141,11 +143,18 @@ export const WorkspaceInitPage: React.FC = () => {
       {/* Centered Hero matching squad_launcher */}
       <section className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
         <div className="inline-flex items-center gap-2 rounded-full border border-border-hairline bg-bg-surface px-3 py-1">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          <span className="text-[11px] font-semibold text-text-secondary">
-            Stage 1 of 4 • Local-First PadAI Squad Ready
+          <span className="h-2 w-2 rounded-full bg-status-success" />
+          <span className="text-[11px] font-semibold leading-relaxed text-text-secondary">
+            {t('dashboard.stageOneBadge')}
           </span>
         </div>
+
+        <h1 className="font-[var(--font-display)] text-2xl sm:text-3xl font-bold leading-snug tracking-tight text-text-primary">
+          {t('dashboard.welcomeHeadline')}
+        </h1>
+        <p className="text-xs sm:text-sm leading-relaxed text-text-secondary">
+          {t('dashboard.welcomeSubtext')}
+        </p>
 
 
         {/* Squad Avatar Preview Strip */}
@@ -190,11 +199,11 @@ export const WorkspaceInitPage: React.FC = () => {
                   <FolderOpen className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="font-[var(--font-display)] text-base font-semibold text-text-primary">
-                    Open Local Folder
+                  <h2 className="font-[var(--font-display)] text-base font-semibold leading-relaxed text-text-primary">
+                    {t('dashboard.openLocalTab')}
                   </h2>
-                  <p className="text-xs text-text-secondary">
-                    Scan an existing directory on your machine
+                  <p className="text-xs leading-relaxed text-text-secondary">
+                    {t('dashboard.localPathLabel')}
                   </p>
                 </div>
               </div>
@@ -215,14 +224,14 @@ export const WorkspaceInitPage: React.FC = () => {
               </span>
             </div>
 
-            <label className="block text-xs font-medium text-text-secondary">
-              Local Folder Path
+            <label className="block text-xs font-medium leading-relaxed text-text-secondary">
+              {t('dashboard.localPathLabel')}
               <div className="mt-1.5 flex gap-2">
                 <input
                   required
                   value={localPath}
                   onChange={(e) => setLocalPath(e.target.value)}
-                  placeholder="F:\Projects\my-app or /Users/dev/my-app"
+                  placeholder={t('dashboard.localPathPlaceholder')}
                   className="min-h-[42px] flex-1 rounded border border-border-hairline bg-bg-canvas px-3 font-mono text-xs text-text-primary focus:border-gold focus:outline-none"
                 />
                 <button
@@ -231,9 +240,9 @@ export const WorkspaceInitPage: React.FC = () => {
                     setBrowsePath(localPath || undefined);
                     setPickerTarget('local');
                   }}
-                  className="min-h-[42px] rounded border border-border-hairline bg-bg-elevated px-3 text-xs font-medium text-text-primary hover:border-gold"
+                  className="min-h-[42px] rounded border border-border-hairline bg-bg-elevated px-3 text-xs font-medium leading-relaxed text-text-primary hover:border-gold"
                 >
-                  Browse
+                  {t('dashboard.browseFolder')}
                 </button>
               </div>
             </label>
@@ -242,9 +251,9 @@ export const WorkspaceInitPage: React.FC = () => {
           <button
             type="submit"
             disabled={initMutation.isPending}
-            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded bg-gold px-4 text-sm font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-50 transition-colors"
+            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded bg-gold px-4 text-sm font-semibold leading-relaxed text-on-gold hover:bg-gold-hover disabled:opacity-50 transition-colors"
           >
-            <span>{initMutation.isPending ? 'Scanning...' : 'Scan & Open Folder'}</span>
+            <span>{initMutation.isPending ? t('common.scanning') : t('dashboard.openLocalBtn')}</span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
@@ -343,10 +352,10 @@ export const WorkspaceInitPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <h2 className="font-[var(--font-display)] text-sm font-semibold uppercase tracking-wider text-text-muted">
-              Recent Workspaces
+              {t('dashboard.recentWorkspaces')}
             </h2>
             <span className="font-mono text-xs text-text-muted tabular-nums">
-              {(wsList?.workspaces || []).length} indexed
+              {t('dashboard.indexedCount', { count: (wsList?.workspaces || []).length })}
             </span>
           </div>
 
@@ -356,7 +365,7 @@ export const WorkspaceInitPage: React.FC = () => {
               <input
                 value={wsSearch}
                 onChange={(e) => setWsSearch(e.target.value)}
-                placeholder="Filter workspaces or stack..."
+                placeholder={t('dashboard.filterWorkspacesPlaceholder')}
                 className="w-full rounded-lg border border-border-hairline bg-bg-surface py-1.5 pl-8 pr-3 text-xs text-text-primary placeholder:text-text-muted focus:border-gold focus:outline-none"
               />
             </div>
@@ -366,14 +375,14 @@ export const WorkspaceInitPage: React.FC = () => {
         {wsListError ? (
           <div className="mt-3">
             <QueryErrorState
-              title="Unable to load recent workspaces"
+              title={t('errors.unableToLoadRecentWorkspaces')}
               error={wsListErrObj}
               onRetry={() => refetchWsList()}
             />
           </div>
         ) : (wsList?.workspaces || []).length === 0 ? (
-          <div className="mt-3 rounded-lg border border-dashed border-border-hairline bg-bg-surface/50 p-8 text-center text-sm text-text-muted">
-            No workspaces opened yet. Choose a local folder or clone a GitHub repository above.
+          <div className="mt-3 rounded-lg border border-dashed border-border-hairline bg-bg-surface/50 p-8 text-center text-sm leading-relaxed text-text-muted">
+            {t('dashboard.noWorkspacesYet')}
           </div>
         ) : (
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -427,16 +436,16 @@ export const WorkspaceInitPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate(`/workspace/${ws.id}`)}
-                    className="flex-1 min-h-[36px] rounded bg-bg-elevated border border-border-hairline px-3 text-xs font-semibold text-text-primary hover:border-gold"
+                    className="flex-1 min-h-[36px] rounded bg-bg-elevated border border-border-hairline px-3 text-xs font-semibold leading-relaxed text-text-primary hover:border-gold"
                   >
-                    Open Command Center
+                    {t('dashboard.openWorkspace')}
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate(`/workspace/${ws.id}/setup`)}
-                    className="min-h-[36px] rounded border border-border-hairline px-3 text-xs text-text-secondary hover:bg-bg-interactive"
+                    className="min-h-[36px] rounded border border-border-hairline px-3 text-xs leading-relaxed text-text-secondary hover:bg-bg-interactive"
                   >
-                    Setup
+                    {t('dashboard.setupSquad')}
                   </button>
                 </div>
               </article>
@@ -449,7 +458,7 @@ export const WorkspaceInitPage: React.FC = () => {
       <Modal
         open={Boolean(pickerTarget)}
         onClose={() => setPickerTarget(null)}
-        title="Select Folder"
+        title={t('dashboard.folderPickerTitle')}
         icon={<HardDrive className="h-4 w-4 text-gold" />}
         maxWidthClass="max-w-lg"
       >

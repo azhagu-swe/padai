@@ -1,10 +1,15 @@
 import { create } from 'zustand';
+import { applyDocumentLanguage, getInitialLanguage } from '@/i18n/core';
+import type { SupportedLocale } from '@/i18n/types';
 
 export type ThemeMode = 'dark' | 'light' | 'abyss' | 'paper';
 
 export const THEME_ORDER: ThemeMode[] = ['dark', 'light', 'abyss', 'paper'];
 
 interface AppState {
+  language: SupportedLocale;
+  setLanguage: (lang: SupportedLocale) => void;
+  toggleLanguage: () => void;
   theme: ThemeMode;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
@@ -70,8 +75,21 @@ function setStoredBool(key: string, value: boolean) {
 
 const initialTheme = getInitialTheme();
 applyThemeClass(initialTheme);
+const initialLanguage = getInitialLanguage();
+applyDocumentLanguage(initialLanguage);
 
 export const useAppStore = create<AppState>((set) => ({
+  language: initialLanguage,
+  setLanguage: (language) => {
+    applyDocumentLanguage(language);
+    set({ language });
+  },
+  toggleLanguage: () =>
+    set((state) => {
+      const next: SupportedLocale = state.language === 'en' ? 'ta' : 'en';
+      applyDocumentLanguage(next);
+      return { language: next };
+    }),
   theme: initialTheme,
   setTheme: (theme) => {
     applyThemeClass(theme);

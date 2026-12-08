@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
+import { resolveRequestLocale, tServer } from '../i18n/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DOCS_ROOT = path.resolve(__dirname, '..', '..', '..', '..', 'docs');
@@ -182,6 +183,7 @@ docsRouter.get('/', (c) => {
 });
 
 docsRouter.get('/:lang/:slug', (c) => {
+  const locale = resolveRequestLocale(c);
   const langParam = c.req.param('lang');
   const slugParam = c.req.param('slug');
 
@@ -189,12 +191,12 @@ docsRouter.get('/:lang/:slug', (c) => {
   const chapterMeta = CHAPTER_MAP.get(slugParam);
 
   if (!langMeta || !chapterMeta) {
-    return c.json({ error: 'Invalid documentation language or chapter' }, 400);
+    return c.json({ error: tServer(locale, 'errors.invalidDocRequest') }, 400);
   }
 
   const filePath = resolveDocFilePath(langMeta.id, chapterMeta.slug);
   if (!fs.existsSync(filePath)) {
-    return c.json({ error: 'Document not found' }, 404);
+    return c.json({ error: tServer(locale, 'errors.docNotFound') }, 404);
   }
 
   const content = fs.readFileSync(filePath, 'utf8');

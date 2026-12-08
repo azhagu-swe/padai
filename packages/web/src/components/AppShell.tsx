@@ -9,6 +9,7 @@ import {
   Command,
   FolderKanban,
   KeyRound,
+  Languages,
   MessageSquareText,
   Moon,
   ScrollText,
@@ -19,6 +20,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAppStore, type ThemeMode } from '@/store/useAppStore';
@@ -26,11 +28,11 @@ import { BrandLogo } from './BrandLogo';
 import { QuickSwitcherModal } from './QuickSwitcherModal';
 import { SettingsModal } from './SettingsModal';
 
-const THEME_META: Record<ThemeMode, { label: string; Icon: React.FC<{ className?: string }> }> = {
-  dark: { label: 'Dark', Icon: Moon },
-  light: { label: 'Light', Icon: Sun },
-  abyss: { label: 'Abyss', Icon: Waves },
-  paper: { label: 'Paper', Icon: ScrollText },
+const THEME_META: Record<ThemeMode, { labelKey: string; Icon: React.FC<{ className?: string }> }> = {
+  dark: { labelKey: 'settings.themeDarkName', Icon: Moon },
+  light: { labelKey: 'settings.themeLightName', Icon: Sun },
+  abyss: { labelKey: 'settings.themeAbyssName', Icon: Waves },
+  paper: { labelKey: 'settings.themePaperName', Icon: ScrollText },
 };
 
 interface AppShellProps {
@@ -38,16 +40,17 @@ interface AppShellProps {
 }
 
 const NAV_ITEMS = [
-  { label: 'Workspace', to: '/workspace', icon: FolderKanban, match: '/workspace' },
-  { label: 'Agents', to: '/agents', icon: Bot, match: '/agents' },
-  { label: 'Skills', to: '/skills', icon: Sparkles, match: '/skills' },
-  { label: 'Prompts', to: '/prompts', icon: MessageSquareText, match: '/prompts' },
-  { label: 'Docs', to: '/docs', icon: BookOpen, match: '/docs' },
+  { labelKey: 'navigation.workspace', to: '/workspace', icon: FolderKanban, match: '/workspace' },
+  { labelKey: 'navigation.agents', to: '/agents', icon: Bot, match: '/agents' },
+  { labelKey: 'navigation.skills', to: '/skills', icon: Sparkles, match: '/skills' },
+  { labelKey: 'navigation.prompts', to: '/prompts', icon: MessageSquareText, match: '/prompts' },
+  { labelKey: 'navigation.docs', to: '/docs', icon: BookOpen, match: '/docs' },
 ];
 
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { t, language, toggleLanguage } = useTranslation();
   const {
     theme,
     toggleTheme,
@@ -106,8 +109,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         <button
           type="button"
           onClick={toggleSidebar}
-          aria-label={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-          title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+          aria-label={sidebarCollapsed ? t('navigation.expandSidebar') : t('navigation.collapseSidebar')}
+          title={sidebarCollapsed ? t('navigation.expandSidebar') : t('navigation.collapseSidebar')}
           className="absolute right-0 top-6 z-50 hidden sm:flex h-8 w-5 md:h-8 md:w-5 items-center justify-center rounded-l-full rounded-r-none border border-r-0 border-border-hairline bg-bg-elevated shadow-md hover:bg-bg-interactive text-gold hover:text-gold after:content-[''] after:absolute after:-inset-2 after:rounded-l-full"
         >
           {sidebarCollapsed ? (
@@ -142,8 +145,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-gold-soft border border-gold/40 text-gold">
                       <FolderKanban className="h-3 w-3" />
                     </span>
-                    <span className="truncate text-xs font-medium text-text-primary">
-                      {activeWs ? activeWs.name : 'Select Workspace'}
+                    <span className="truncate text-xs font-medium leading-relaxed text-text-primary">
+                      {activeWs ? activeWs.name : t('navigation.selectWorkspace')}
                     </span>
                   </div>
                   <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
@@ -171,9 +174,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                         setWsDropdownOpen(false);
                         navigate('/workspace');
                       }}
-                      className="w-full border-t border-border-subtle px-3 py-2 text-left text-xs font-medium text-gold hover:bg-bg-interactive"
+                      className="w-full border-t border-border-subtle px-3 py-2 text-left text-xs font-medium leading-relaxed text-gold hover:bg-bg-interactive"
                     >
-                      + New / Open Workspace
+                      {t('navigation.newOpenWorkspace')}
                     </button>
                   </div>
                 )}
@@ -191,30 +194,31 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           >
             {!sidebarCollapsed && (
               <span className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                Navigate
+                {t('navigation.navigateHeading')}
               </span>
             )}
-            {[...NAV_ITEMS, { label: 'BYOK Vault', to: '/keys', icon: KeyRound, match: '/keys' }].map(
+            {[...NAV_ITEMS, { labelKey: 'navigation.byokVault', to: '/keys', icon: KeyRound, match: '/keys' }].map(
               (item) => {
                 const active = location.pathname.startsWith(item.match);
                 const Icon = item.icon;
+                const label = t(item.labelKey);
                 return (
                   <Link
                     key={item.to}
                     to={item.to}
-                    title={item.label}
+                    title={label}
                     className={cn(
                       'flex items-center transition-colors',
                       sidebarCollapsed
                         ? 'h-11 w-11 justify-center rounded-xl'
-                        : 'min-h-[42px] gap-3 rounded-xl px-3.5 text-[13px] font-medium',
+                        : 'min-h-[42px] gap-3 rounded-xl px-3.5 py-1.5 text-[13px] font-medium leading-relaxed',
                       active
                         ? 'bg-gold text-on-gold font-semibold shadow-sm'
                         : 'text-text-secondary hover:bg-bg-interactive hover:text-text-primary',
                     )}
                   >
                     <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                    {!sidebarCollapsed && <span>{item.label}</span>}
+                    {!sidebarCollapsed && <span className="truncate">{label}</span>}
                   </Link>
                 );
               },
@@ -234,22 +238,22 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={`Cycle color theme (current: ${THEME_META[theme].label})`}
-            title={`Theme: ${THEME_META[theme].label} (click to cycle)`}
+            aria-label={`${t('navigation.cycleTheme')} (${t(THEME_META[theme].labelKey)})`}
+            title={`${t('navigation.themeLabel')}: ${t(THEME_META[theme].labelKey)}`}
             className={cn(
               'flex items-center justify-center rounded-xl border border-border-hairline bg-bg-elevated text-text-secondary hover:border-gold/50 hover:text-text-primary transition-colors',
               sidebarCollapsed ? 'h-10 w-10' : 'h-9 flex-1 px-3 gap-2 text-xs font-medium',
             )}
           >
             <ThemeIcon className="h-4 w-4 text-gold" />
-            {!sidebarCollapsed && <span>{THEME_META[theme].label}</span>}
+            {!sidebarCollapsed && <span>{t(THEME_META[theme].labelKey)}</span>}
           </button>
 
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            aria-label="Open Application Settings"
-            title="Application Settings (⌘,)"
+            aria-label={t('navigation.openSettings')}
+            title={`${t('navigation.openSettings')} (⌘,)`}
             className={cn(
               'flex items-center justify-center rounded-xl border border-border-hairline bg-bg-elevated text-text-secondary hover:border-gold/50 hover:text-gold transition-colors',
               sidebarCollapsed ? 'h-10 w-10' : 'h-9 w-9 shrink-0',
@@ -292,10 +296,23 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             >
               <Search className="h-3.5 w-3.5 text-text-muted hidden sm:inline" aria-hidden="true" />
               <Command className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" />
-              <span className="hidden sm:inline">Search...</span>
+              <span className="hidden sm:inline">{t('navigation.searchButton')}</span>
               <kbd className="hidden sm:inline rounded border border-border-hairline bg-bg-surface px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
                 ⌘K
               </kbd>
+            </button>
+
+            {/* Quick Bilingual EN / தமிழ் Switcher Pill */}
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              aria-label={t('navigation.switchLanguageQuick')}
+              title={t('navigation.switchLanguageQuick')}
+              data-testid="header-lang-switcher"
+              className="flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border-hairline bg-bg-elevated px-2.5 text-xs font-semibold leading-relaxed text-text-primary hover:border-gold/50 hover:text-gold transition-colors"
+            >
+              <Languages className="h-3.5 w-3.5 text-gold shrink-0" aria-hidden="true" />
+              <span>{language === 'ta' ? 'தமிழ்' : 'EN'}</span>
             </button>
 
             {/* BYOK Status Pill */}
@@ -303,7 +320,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               type="button"
               onClick={() => navigate('/keys')}
               className={cn(
-                'flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors',
+                'flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium leading-relaxed transition-colors',
                 keysReady
                   ? 'border-emerald-500/35 bg-emerald-500/10 text-status-success hover:bg-emerald-500/20'
                   : 'border-gold/35 bg-gold-soft text-gold hover:bg-gold/20',
@@ -316,15 +333,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   keysReady ? 'bg-status-success' : 'bg-gold',
                 )}
               />
-              <span>{keysReady ? 'Keys Ready' : 'Setup Key'}</span>
+              <span>{keysReady ? t('navigation.keysReady') : t('navigation.setupKey')}</span>
             </button>
 
             {/* Application Settings Gear */}
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              aria-label="Open Application Settings"
-              title="Application Settings (⌘,)"
+              aria-label={t('navigation.openSettings')}
+              title={`${t('navigation.openSettings')} (⌘,)`}
+              data-testid="header-settings-btn"
               className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-border-hairline bg-bg-elevated text-text-secondary hover:border-gold/50 hover:text-gold transition-colors"
             >
               <Settings className="h-4 w-4" aria-hidden="true" />
@@ -335,8 +353,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               type="button"
               onClick={toggleTheme}
               className="flex sm:hidden min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-border-hairline bg-bg-elevated text-text-secondary hover:bg-bg-interactive"
-              aria-label={`Cycle color theme (current: ${THEME_META[theme].label})`}
-              title={`Theme: ${THEME_META[theme].label}`}
+              aria-label={`${t('navigation.cycleTheme')} (${t(THEME_META[theme].labelKey)})`}
+              title={`${t('navigation.themeLabel')}: ${t(THEME_META[theme].labelKey)}`}
             >
               <ThemeIcon className="h-3.5 w-3.5 text-gold" />
             </button>
@@ -353,12 +371,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         aria-label="Mobile Navigation"
       >
         {[
-          { label: 'Workspace', to: '/workspace', icon: FolderKanban },
-          { label: 'Agents', to: '/agents', icon: Bot },
-          { label: 'Skills', to: '/skills', icon: Sparkles },
-          { label: 'Prompts', to: '/prompts', icon: MessageSquareText },
-          { label: 'Keys', to: '/keys', icon: KeyRound },
-          { label: 'Docs', to: '/docs', icon: BookOpen },
+          { label: t('navigation.workspace'), to: '/workspace', icon: FolderKanban },
+          { label: t('navigation.agents'), to: '/agents', icon: Bot },
+          { label: t('navigation.skills'), to: '/skills', icon: Sparkles },
+          { label: t('navigation.prompts'), to: '/prompts', icon: MessageSquareText },
+          { label: t('navigation.keysShort'), to: '/keys', icon: KeyRound },
+          { label: t('navigation.docs'), to: '/docs', icon: BookOpen },
         ].map((tab) => {
           const active = location.pathname.startsWith(tab.to);
           const Icon = tab.icon;

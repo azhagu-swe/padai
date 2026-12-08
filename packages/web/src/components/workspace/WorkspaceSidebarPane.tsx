@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight, FolderTree, Hash, SlidersHorizontal, X } from 'lucide-react';
 import { FileTreePanel } from '@/components/workspace/FileTreePanel';
+import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
 import type { Agent, FileTreeNode } from '@/types/padai';
 
@@ -33,6 +34,7 @@ export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = ({
   onSelectFile,
   onOpenSetup,
 }) => {
+  const { t } = useTranslation();
   const effectiveCollapsed = isMobileDrawer ? false : collapsed;
 
   return (
@@ -42,8 +44,8 @@ export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = ({
         <button
           type="button"
           onClick={onToggleCollapse}
-          aria-label={effectiveCollapsed ? 'Expand Workspace Explorer' : 'Collapse Workspace Explorer'}
-          title={effectiveCollapsed ? 'Expand Workspace Explorer' : 'Collapse Workspace Explorer'}
+          aria-label={effectiveCollapsed ? t('dashboard.expandExplorer') : t('dashboard.collapseExplorer')}
+          title={effectiveCollapsed ? t('dashboard.expandExplorer') : t('dashboard.collapseExplorer')}
           className="absolute right-0 top-5 z-30 hidden lg:flex h-8 w-5 items-center justify-center rounded-l-full rounded-r-none border border-r-0 border-border-hairline bg-bg-elevated shadow-md hover:bg-bg-interactive text-gold after:content-[''] after:absolute after:-inset-2 after:rounded-l-full"
         >
           {effectiveCollapsed ? (
@@ -64,7 +66,7 @@ export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = ({
         {!effectiveCollapsed ? (
           <>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Explorer &amp; Squad
+              {t('dashboard.explorerSquad')}
             </span>
             <div className="flex items-center gap-1">
               <button
@@ -169,7 +171,7 @@ export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = ({
         <>
           <div className="shrink-0 border-b border-border-hairline p-2.5">
             <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-              Channels
+              {t('dashboard.channels')}
             </p>
             <button
               type="button"
@@ -186,7 +188,7 @@ export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = ({
             </button>
 
             <p className="mt-3.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-              Direct Agents
+              {t('dashboard.directAgents')}
             </p>
             <div className="mt-1 space-y-0.5">
               {squadAgents.map((agent) => {
@@ -219,7 +221,7 @@ export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = ({
                         st === 'idle' && 'text-status-success',
                       )}
                     >
-                      {st === 'idle' ? 'ready' : st}
+                      {st === 'idle' ? t('common.ready') : st}
                     </span>
                   </button>
                 );
@@ -229,7 +231,7 @@ export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = ({
 
           <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
             <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-              Repository Files
+              {t('dashboard.repositoryFiles')}
             </p>
             <FileTreePanel nodes={filesTree} onSelectFile={onSelectFile} />
           </div>

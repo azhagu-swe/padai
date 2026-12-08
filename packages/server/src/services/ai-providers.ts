@@ -6,6 +6,7 @@ import { createOllama } from 'ollama-ai-provider';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { byokKeys } from '../db/schema.js';
+import { tServer, type ServerLocale } from '../i18n/index.js';
 import { decryptSecret } from './crypto.js';
 
 export type ProviderId = 'anthropic' | 'google' | 'openai' | 'ollama';
@@ -113,13 +114,16 @@ export function createLanguageModel(
   }
 }
 
-export async function fetchOllamaModels(baseUrl = 'http://localhost:11434'): Promise<string[]> {
+export async function fetchOllamaModels(
+  baseUrl = 'http://localhost:11434',
+  locale: ServerLocale = 'en',
+): Promise<string[]> {
   const normalized = baseUrl.replace(/\/+$/, '');
   const res = await fetch(`${normalized}/api/tags`, {
     signal: AbortSignal.timeout(4000),
   });
   if (!res.ok) {
-    throw new Error(`Ollama returned HTTP ${res.status}`);
+    throw new Error(tServer(locale, 'validation.ollamaHttpError', { status: res.status }));
   }
   const data = (await res.json()) as { models?: Array<{ name?: string }> };
   const names = (data.models || [])
@@ -133,16 +137,17 @@ export async function verifyProviderCredential(
   secretOrUrl: string,
   modelId: string,
   baseUrl?: string | null,
+  locale: ServerLocale = 'en',
 ): Promise<{ ok: boolean; models?: string[]; error?: string }> {
   try {
     if (provider === 'ollama') {
       const targetUrl = (baseUrl || secretOrUrl || 'http://localhost:11434').trim();
-      const models = await fetchOllamaModels(targetUrl);
+      const models = await fetchOllamaModels(targetUrl, locale);
       return { ok: true, models };
     }
 
     if (!secretOrUrl.trim()) {
-      return { ok: false, error: 'API key is required.' };
+      return { ok: false, error: tServer(locale, 'validation.apiKeyRequired') };
     }
 
     const model = createLanguageModel(provider, modelId, secretOrUrl.trim(), baseUrl);
@@ -155,7 +160,7 @@ export async function verifyProviderCredential(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'Verification failed',
+      error: err instanceof Error ? err.message : tServer(locale, 'validation.verificationFailed'),
     };
   }
 }

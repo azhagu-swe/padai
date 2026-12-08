@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check, Cpu, Plus, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useToast } from '@/components/ui/Toast';
+import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { ProviderId } from '@/types/padai';
@@ -12,6 +13,7 @@ export const WorkspaceSetupPage: React.FC = () => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { pushToast } = useToast();
+  const { t } = useTranslation();
 
   const { data: wsData, isLoading } = useQuery({
     queryKey: ['workspace', id],
@@ -128,7 +130,7 @@ export const WorkspaceSetupPage: React.FC = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-mono text-xs uppercase tracking-wider text-gold">
-            Stage 2 of 4 • Automated Repo Scan &amp; Squad Setup
+            {t('dashboard.setupStageBadge')}
           </p>
           <h1 className="mt-1 font-[var(--font-display)] text-2xl font-bold tracking-tight text-text-primary">
             {ws.name}
@@ -144,16 +146,16 @@ export const WorkspaceSetupPage: React.FC = () => {
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border-hairline bg-bg-surface px-4 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-text-primary disabled:opacity-50 transition-colors"
           >
             <RefreshCw className={cn('h-4 w-4', rescanMutation.isPending && 'animate-spin')} />
-            <span>{rescanMutation.isPending ? 'Scanning...' : 'Rescan Repo'}</span>
+            <span>{rescanMutation.isPending ? t('common.scanning') : t('dashboard.setupRescanBtn')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-gold/40 bg-gold-soft px-4 text-xs font-semibold text-gold hover:bg-gold hover:text-on-gold transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-gold/40 bg-gold-soft px-4 text-xs font-semibold leading-relaxed text-gold hover:bg-gold hover:text-on-gold transition-colors"
           >
             <Plus className="h-4 w-4" />
-            <span>Create Custom Agent</span>
+            <span>{t('dashboard.setupCustomAgentBtn')}</span>
           </button>
         </div>
       </div>
@@ -163,7 +165,7 @@ export const WorkspaceSetupPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-secondary">
             <Cpu className="h-4 w-4 text-gold" />
-            <span>Detected Tech Stack</span>
+            <span>{t('dashboard.setupDetectedStack')}</span>
           </div>
           {scan && (
             <span className="font-mono text-[11px] text-text-muted">

@@ -4,6 +4,7 @@ import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { agents } from '../db/schema.js';
+import { formatZodValidationMessage, resolveRequestLocale, tServer } from '../i18n/index.js';
 
 const agentSchema = z.object({
   name: z.string().min(1).max(80),
@@ -41,9 +42,10 @@ agentsRouter.get('/', (c) => {
 });
 
 agentsRouter.post('/', async (c) => {
+  const locale = resolveRequestLocale(c);
   const body = await c.req.json();
   const parsed = agentSchema.safeParse(body);
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   const now = Date.now();
   const id = `agent-${crypto.randomUUID().slice(0, 8)}`;
@@ -65,9 +67,10 @@ agentsRouter.post('/', async (c) => {
 });
 
 agentsRouter.post('/:id/duplicate', (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const existing = db.select().from(agents).where(eq(agents.id, id)).get();
-  if (!existing) return c.json({ error: 'Agent not found' }, 404);
+  if (!existing) return c.json({ error: tServer(locale, 'errors.agentNotFound') }, 404);
 
   const now = Date.now();
   const newId = `agent-${crypto.randomUUID().slice(0, 8)}`;
@@ -84,13 +87,14 @@ agentsRouter.post('/:id/duplicate', (c) => {
 });
 
 agentsRouter.put('/:id', async (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const existing = db.select().from(agents).where(eq(agents.id, id)).get();
-  if (!existing) return c.json({ error: 'Agent not found' }, 404);
+  if (!existing) return c.json({ error: tServer(locale, 'errors.agentNotFound') }, 404);
 
   const body = await c.req.json();
   const parsed = agentSchema.partial().safeParse(body);
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   const updated = {
     name: parsed.data.name?.trim() ?? existing.name,
@@ -109,9 +113,10 @@ agentsRouter.put('/:id', async (c) => {
 });
 
 agentsRouter.delete('/:id', (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const existing = db.select().from(agents).where(eq(agents.id, id)).get();
-  if (!existing) return c.json({ error: 'Agent not found' }, 404);
+  if (!existing) return c.json({ error: tServer(locale, 'errors.agentNotFound') }, 404);
   db.delete(agents).where(eq(agents.id, id)).run();
   return c.json({ ok: true });
 });

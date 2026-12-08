@@ -24,6 +24,7 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QueryErrorState } from '@/components/ui/QueryStates';
 import { useToast } from '@/components/ui/Toast';
+import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type {
@@ -712,6 +713,7 @@ export const DocsPage: React.FC = () => {
   const { lang: langParam, slug: slugParam } = useParams<{ lang?: string; slug?: string }>();
   const navigate = useNavigate();
   const { pushToast } = useToast();
+  const { t } = useTranslation();
   const contentTopRef = useRef<HTMLDivElement>(null);
 
   const activeLang: DocLanguageId = isValidLang(langParam) ? langParam : DEFAULT_LANG;
@@ -846,7 +848,7 @@ export const DocsPage: React.FC = () => {
                 {doc && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-border-hairline bg-bg-elevated px-2.5 py-0.5 font-mono text-[11px] text-text-secondary">
                     <Clock className="h-3 w-3 text-gold" aria-hidden="true" />
-                    <span>{doc.readingTimeMin} min read</span>
+                    <span>{t('dashboard.docsReadingTime', { minutes: doc.readingTimeMin })}</span>
                   </span>
                 )}
                 {doc && (
@@ -910,8 +912,8 @@ export const DocsPage: React.FC = () => {
                   type="search"
                   value={filterQuery}
                   onChange={(e) => setFilterQuery(e.target.value)}
-                  placeholder="Filter chapters or headings..."
-                  aria-label="Filter chapters or headings"
+                  placeholder={t('dashboard.docsFilterPlaceholder')}
+                  aria-label={t('dashboard.docsFilterPlaceholder')}
                   className="h-9 w-full rounded-lg border border-border-hairline bg-bg-canvas pl-8 pr-8 text-xs text-text-primary placeholder:text-text-muted focus:border-gold focus:outline-none"
                 />
                 {filterQuery && (
@@ -934,7 +936,7 @@ export const DocsPage: React.FC = () => {
       <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         {indexQuery.isError ? (
           <QueryErrorState
-            title="Failed to load documentation index"
+            title={t('dashboard.docsLoadFailed')}
             error={indexQuery.error}
             onRetry={() => void indexQuery.refetch()}
           />
@@ -946,7 +948,7 @@ export const DocsPage: React.FC = () => {
               <div className="rounded-xl border border-border-hairline bg-bg-surface p-3 shadow-2xs">
                 <div className="mb-2 flex items-center justify-between px-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                    Chapters
+                    {t('dashboard.docsChaptersHeading')}
                   </span>
                   <span className="font-mono text-[10px] text-text-muted">
                     {filteredChapters.length}/{chapters.length || 4}
@@ -1326,7 +1328,7 @@ export const DocsPage: React.FC = () => {
                     >
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted group-hover:text-gold">
                         <ArrowLeft className="h-3.5 w-3.5" />
-                        <span>Previous Chapter</span>
+                        <span>{t('dashboard.docsPrevChapter')}</span>
                       </span>
                       <span className="font-[var(--font-display)] text-sm font-semibold text-text-primary">
                         {prevChapter.number} · {prevChapter.title}
@@ -1346,7 +1348,7 @@ export const DocsPage: React.FC = () => {
                       className="group flex flex-col items-end gap-1 rounded-xl border border-border-hairline bg-bg-surface p-4 text-right hover:border-gold/60 hover:bg-bg-elevated transition-colors"
                     >
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted group-hover:text-gold">
-                        <span>Next Chapter</span>
+                        <span>{t('dashboard.docsNextChapter')}</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </span>
                       <span className="font-[var(--font-display)] text-sm font-semibold text-text-primary">

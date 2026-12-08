@@ -5,6 +5,7 @@ import { serve } from '@hono/node-server';
 import { eq } from 'drizzle-orm';
 import { WebSocketServer } from 'ws';
 import { createApp } from './app.js';
+import { resolveServerLocale } from './i18n/index.js';
 import { db } from './db/index.js';
 import { workspaces } from './db/schema.js';
 import { attachTerminalSocket } from './services/terminal.js';
@@ -39,11 +40,12 @@ export function startServer(port = Number(process.env.PORT) || 4173): Promise<Se
       } else if (url.pathname === '/ws/terminal') {
         termWss.handleUpgrade(request, socket, head, (ws) => {
           const workspaceId = url.searchParams.get('workspaceId') || '';
+          const locale = resolveServerLocale(url.searchParams.get('lang'));
           const row = workspaceId
             ? db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).get()
             : null;
           const cwd = row?.rootPath || process.cwd();
-          attachTerminalSocket(ws, cwd);
+          attachTerminalSocket(ws, cwd, locale);
         });
       } else {
         socket.destroy();

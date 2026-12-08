@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
 
 type ToastVariant = 'success' | 'error' | 'info';
@@ -23,6 +24,7 @@ export function useToast() {
 }
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useTranslation();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const dismiss = useCallback((id: string) => {
@@ -46,31 +48,31 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         aria-atomic="true"
         className="pointer-events-none fixed bottom-20 right-4 z-[60] flex max-w-sm flex-col gap-2 sm:bottom-5"
       >
-        {toasts.map((t) => (
+        {toasts.map((item) => (
           <div
-            key={t.id}
+            key={item.id}
             role="status"
             className={cn(
               'pointer-events-auto flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md',
-              t.variant === 'success' &&
+              item.variant === 'success' &&
                 'border-emerald-500/40 bg-bg-surface/95 text-status-success',
-              t.variant === 'error' &&
+              item.variant === 'error' &&
                 'border-rose-500/40 bg-bg-surface/95 text-status-danger',
-              t.variant === 'info' && 'border-gold/40 bg-bg-surface/95 text-gold',
+              item.variant === 'info' && 'border-gold/40 bg-bg-surface/95 text-gold',
             )}
           >
-            {t.variant === 'success' ? (
+            {item.variant === 'success' ? (
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-            ) : t.variant === 'error' ? (
+            ) : item.variant === 'error' ? (
               <AlertCircle className="h-4 w-4 shrink-0" />
             ) : (
               <Info className="h-4 w-4 shrink-0" />
             )}
-            <span className="flex-1 text-text-primary">{t.message}</span>
+            <span className="flex-1 text-text-primary">{item.message}</span>
             <button
               type="button"
-              onClick={() => dismiss(t.id)}
-              aria-label="Dismiss notification"
+              onClick={() => dismiss(item.id)}
+              aria-label={t('common.dismissNotification')}
               className="rounded p-0.5 text-text-muted hover:bg-bg-interactive hover:text-text-primary"
             >
               <X className="h-3.5 w-3.5" />

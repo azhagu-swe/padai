@@ -27,6 +27,7 @@ import { QueryErrorState } from '@/components/ui/QueryStates';
 import { useToast } from '@/components/ui/Toast';
 import { InspectorPanel } from '@/components/workspace/InspectorPanel';
 import { WorkspaceSidebarPane } from '@/components/workspace/WorkspaceSidebarPane';
+import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
@@ -41,6 +42,7 @@ export const WorkspaceCommandCenter: React.FC = () => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { pushToast } = useToast();
+  const { t } = useTranslation();
   const {
     agentStatuses,
     setAgentStatus,
@@ -177,8 +179,8 @@ export const WorkspaceCommandCenter: React.FC = () => {
       void qc.invalidateQueries({ queryKey: ['workspace', workspaceId] });
       pushToast(
         nextMode === 'auto'
-          ? 'Safety mode switched to Auto-Apply'
-          : 'Safety mode set to Ask Before Editing',
+          ? t('dashboard.safetySwitchedAuto')
+          : t('dashboard.safetySwitchedAsk'),
         'info',
       );
     },
@@ -211,7 +213,7 @@ export const WorkspaceCommandCenter: React.FC = () => {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['workspace', workspaceId] });
-      pushToast('Agent model updated', 'success');
+      pushToast(t('dashboard.agentModelUpdated'), 'success');
     },
     onError: (err: Error) => pushToast(err.message, 'error'),
   });
@@ -287,7 +289,7 @@ export const WorkspaceCommandCenter: React.FC = () => {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['workspace', workspaceId] });
       void qc.invalidateQueries({ queryKey: ['workspace-files', workspaceId] });
-      pushToast('Workspace rescanned', 'success');
+      pushToast(t('dashboard.workspaceRescanned'), 'success');
     },
     onError: (err: Error) => pushToast(err.message, 'error'),
   });
@@ -298,7 +300,7 @@ export const WorkspaceCommandCenter: React.FC = () => {
       setConfirmClearOpen(false);
       setTurnIndex(null);
       void qc.invalidateQueries({ queryKey: ['workspace-messages', workspaceId, channel] });
-      pushToast(`Cleared #${channel} messages`, 'info');
+      pushToast(t('dashboard.clearedChannelToast', { channel }), 'info');
     },
     onError: (err: Error) => pushToast(err.message, 'error'),
   });
@@ -306,7 +308,7 @@ export const WorkspaceCommandCenter: React.FC = () => {
   const handleExportMarkdown = () => {
     const msgs = messagesData?.messages ?? [];
     if (msgs.length === 0) {
-      pushToast('No messages in this channel to export', 'info');
+      pushToast(t('dashboard.noMessagesToExport'), 'info');
       return;
     }
     const md = [
@@ -324,7 +326,7 @@ export const WorkspaceCommandCenter: React.FC = () => {
     a.download = `${(ws?.name || 'padai').replace(/[^a-z0-9-_]/gi, '_')}-${channel}.md`;
     a.click();
     URL.revokeObjectURL(url);
-    pushToast('Exported session as Markdown', 'success');
+    pushToast(t('dashboard.exportedMarkdown'), 'success');
   };
 
   const handleSelectChannel = (nextChannel: string) => {
@@ -404,15 +406,15 @@ export const WorkspaceCommandCenter: React.FC = () => {
                 : `@${activeAgentObj?.name || channel}`}
             </span>
 
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-border-hairline bg-status-success-soft px-2.5 py-0.5 text-[11px] font-medium text-status-success">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-border-hairline bg-status-success-soft px-2.5 py-0.5 text-[11px] font-medium leading-relaxed text-status-success">
               <span className="h-1.5 w-1.5 rounded-full bg-status-success" />
-              <span>Local Repo • Watching</span>
+              <span>{t('dashboard.localRepoWatching')}</span>
             </span>
 
             {filesData?.branch && (
               <span
                 className="hidden md:inline-flex items-center gap-1 rounded-full border border-border-hairline bg-bg-elevated px-2.5 py-0.5 font-mono text-[11px] text-text-secondary"
-                title={`Current Git branch: ${filesData.branch}`}
+                title={t('dashboard.gitBranchTitle', { branch: filesData.branch })}
               >
                 <GitBranch className="h-3 w-3 text-gold" aria-hidden="true" />
                 <span>{filesData.branch}</span>
@@ -436,12 +438,13 @@ export const WorkspaceCommandCenter: React.FC = () => {
 
             <span
               className="hidden md:inline-flex items-center gap-1 rounded-full border border-border-hairline bg-bg-elevated px-2.5 py-1 font-mono text-[11px] text-text-muted tabular-nums"
-              title="Total workspace tokens used in this channel"
+              title={t('dashboard.channelTokenUsage')}
             >
-              {(messagesData?.messages ?? [])
-                .reduce((sum, m) => sum + (m.tokenUsage?.totalTokens ?? 0), 0)
-                .toLocaleString()}{' '}
-              tok
+              {t('dashboard.tokensCount', {
+                count: (messagesData?.messages ?? [])
+                  .reduce((sum, m) => sum + (m.tokenUsage?.totalTokens ?? 0), 0)
+                  .toLocaleString(),
+              })}
             </span>
 
             <button
@@ -450,22 +453,22 @@ export const WorkspaceCommandCenter: React.FC = () => {
                 toggleSafetyMutation.mutate(ws?.safetyMode === 'auto' ? 'ask' : 'auto')
               }
               className={cn(
-                'flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors',
+                'flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium leading-relaxed transition-colors',
                 ws?.safetyMode === 'auto'
                   ? 'border-gold/50 bg-gold-soft text-gold'
                   : 'border-border-hairline bg-status-success-soft text-status-success',
               )}
-              title="Toggle file edit safety mode"
+              title={t('dashboard.toggleSafetyTooltip')}
             >
               {ws?.safetyMode === 'auto' ? (
                 <>
                   <Zap className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Auto-Apply</span>
+                  <span className="hidden sm:inline">{t('dashboard.autoApply')}</span>
                 </>
               ) : (
                 <>
                   <Shield className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Ask Before Editing Files</span>
+                  <span className="hidden sm:inline">{t('dashboard.askBeforeEditing')}</span>
                 </>
               )}
             </button>
@@ -474,8 +477,8 @@ export const WorkspaceCommandCenter: React.FC = () => {
               type="button"
               disabled={rescanMutation.isPending}
               onClick={() => rescanMutation.mutate()}
-              aria-label="Rescan workspace files and stack"
-              title="Rescan workspace"
+              aria-label={t('common.rescan')}
+              title={t('common.rescan')}
               className="flex h-8 w-8 items-center justify-center rounded-full border border-border-hairline bg-bg-elevated text-text-secondary hover:border-gold/50 hover:text-gold disabled:opacity-50"
             >
               <RefreshCw
@@ -487,8 +490,8 @@ export const WorkspaceCommandCenter: React.FC = () => {
             <button
               type="button"
               onClick={handleExportMarkdown}
-              aria-label="Export conversation as Markdown"
-              title="Export session (.md)"
+              aria-label={t('common.exportMd')}
+              title={t('common.exportMd')}
               className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full border border-border-hairline bg-bg-elevated text-text-secondary hover:border-gold/50 hover:text-gold"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -498,8 +501,8 @@ export const WorkspaceCommandCenter: React.FC = () => {
               type="button"
               disabled={(messagesData?.messages ?? []).length === 0}
               onClick={() => setConfirmClearOpen(true)}
-              aria-label="Clear current channel messages"
-              title="Clear channel chat"
+              aria-label={t('dashboard.clearChannelAction')}
+              title={t('dashboard.clearChannelAction')}
               className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full border border-border-hairline bg-bg-elevated text-text-secondary hover:border-rose-500/50 hover:text-status-danger disabled:opacity-40"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -508,8 +511,8 @@ export const WorkspaceCommandCenter: React.FC = () => {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              aria-label="Workspace appearance and settings"
-              title="Theme & Application Settings (⌘,)"
+              aria-label={t('navigation.openSettings')}
+              title={`${t('navigation.openSettings')} (⌘,)`}
               className="flex h-8 w-8 items-center justify-center rounded-full border border-border-hairline bg-bg-elevated text-text-secondary hover:border-gold/50 hover:text-gold"
             >
               <Settings className="h-3.5 w-3.5" aria-hidden="true" />
@@ -524,20 +527,18 @@ export const WorkspaceCommandCenter: React.FC = () => {
               <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-gold/40 bg-gold-soft text-gold">
                 <Sparkles className="h-5 w-5" aria-hidden="true" />
               </div>
-              <p className="font-[var(--font-display)] text-base font-semibold text-text-primary">
-                Squad Ready in {ws?.name}
+              <p className="font-[var(--font-display)] text-base font-semibold leading-relaxed text-text-primary">
+                {t('dashboard.squadReadyTitle', { name: ws?.name || 'PadAI' })}
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-text-secondary">
-                Assign a task below. Mention <code className="font-mono text-gold">@Kavi</code> or{' '}
-                <code className="font-mono text-gold">@Porul</code>, or click{' '}
-                <code className="font-mono text-gold">/ Prompts</code> to insert a saved template.
+                {t('dashboard.squadReadyHint')}
               </p>
 
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 {[
-                  'Explain entrypoints and overall architecture',
-                  'Audit git changes for bugs & edge cases',
-                  'Suggest test coverage improvements',
+                  t('dashboard.starterArchitecture'),
+                  t('dashboard.starterAudit'),
+                  t('dashboard.starterTests'),
                 ].map((starter) => (
                   <button
                     key={starter}
@@ -651,8 +652,11 @@ export const WorkspaceCommandCenter: React.FC = () => {
                   {msg.artifacts.filter((a) => a.kind === 'diff' && a.status === 'pending').length > 1 && (
                     <div className="flex items-center justify-between rounded-lg border border-gold/40 bg-gold-soft px-3 py-2 text-xs">
                       <span className="font-medium text-text-primary">
-                        {msg.artifacts.filter((a) => a.kind === 'diff' && a.status === 'pending').length}{' '}
-                        pending file edits in this response
+                        {t('dashboard.pendingEditsBanner', {
+                          count: msg.artifacts.filter(
+                            (a) => a.kind === 'diff' && a.status === 'pending',
+                          ).length,
+                        })}
                       </span>
                       <button
                         type="button"
@@ -664,14 +668,14 @@ export const WorkspaceCommandCenter: React.FC = () => {
                             for (const art of pending) {
                               await api.actOnDiff(workspaceId, msg.id, art.id, 'accept');
                             }
-                            pushToast(`Applied ${pending.length} pending diffs`, 'success');
+                            pushToast(t('dashboard.patchWritten'), 'success');
                             void qc.invalidateQueries({
                               queryKey: ['workspace-messages', workspaceId, channel],
                             });
                             void qc.invalidateQueries({ queryKey: ['workspace-files', workspaceId] });
                           } catch (err) {
                             pushToast(
-                              err instanceof Error ? err.message : 'Batch diff apply failed',
+                              err instanceof Error ? err.message : t('errors.diffActionFailed'),
                               'error',
                             );
                           }
@@ -679,7 +683,7 @@ export const WorkspaceCommandCenter: React.FC = () => {
                         className="inline-flex items-center gap-1.5 rounded-md bg-gold px-2.5 py-1 text-[11px] font-semibold text-on-gold hover:bg-gold-hover"
                       >
                         <CheckCheck className="h-3.5 w-3.5" />
-                        <span>Accept All Pending</span>
+                        <span>{t('dashboard.acceptAllPending')}</span>
                       </button>
                     </div>
                   )}
@@ -774,7 +778,9 @@ export const WorkspaceCommandCenter: React.FC = () => {
               <div className="max-w-3xl flex-1 rounded-lg border border-gold/50 bg-bg-surface px-4 py-3">
                 <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
                   <span>{streamingDraft.agentName}</span>
-                  <span className="animate-pulse font-mono text-[10px] text-gold">thinking...</span>
+                  <span className="animate-pulse font-mono text-[10px] text-gold">
+                    {t('dashboard.thinkingStatus')}
+                  </span>
                 </div>
                 <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-text-secondary">
                   {streamingDraft.text}
@@ -794,14 +800,14 @@ export const WorkspaceCommandCenter: React.FC = () => {
             <div className="mx-auto mb-2 max-w-4xl overflow-hidden rounded-lg border border-border-hairline bg-bg-surface shadow-2xl">
               <div className="flex items-center justify-between border-b border-border-subtle px-3 py-2 text-xs">
                 <span className="font-semibold text-text-primary">
-                  Insert Saved Prompt Template
+                  {t('dashboard.promptsPickerTitle')}
                 </span>
                 <button
                   type="button"
                   onClick={() => setPromptPickerOpen(false)}
                   className="text-text-muted hover:text-text-primary"
                 >
-                  Close
+                  {t('common.close')}
                 </button>
               </div>
               <div className="max-h-52 divide-y divide-border-subtle overflow-y-auto">
@@ -855,12 +861,12 @@ export const WorkspaceCommandCenter: React.FC = () => {
                   )}
                 >
                   <MessageSquareText className="h-3 w-3" />
-                  <span>/ Prompts</span>
+                  <span>{t('dashboard.promptsButton')}</span>
                 </button>
               </div>
 
               <span className="hidden sm:inline font-mono text-[10px] text-text-muted">
-                Enter send • Shift+Enter newline
+                {t('dashboard.composerHint')}
               </span>
             </div>
 
@@ -877,15 +883,17 @@ export const WorkspaceCommandCenter: React.FC = () => {
                 }}
                 placeholder={
                   channel === 'squad-group'
-                    ? 'Message @agent or describe a task for #squad-group...'
-                    : `Message @${activeAgentObj?.name || 'agent'} directly...`
+                    ? t('dashboard.composerPlaceholderGroup')
+                    : t('dashboard.composerPlaceholderDirect', {
+                        name: activeAgentObj?.name || 'agent',
+                      })
                 }
-                className="min-h-[38px] flex-1 resize-none bg-transparent px-1.5 py-1 text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
+                className="min-h-[38px] flex-1 resize-none bg-transparent px-1.5 py-1 text-sm leading-relaxed text-text-primary placeholder:text-text-muted focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!prompt.trim() || sendMutation.isPending}
-                aria-label="Send message"
+                aria-label={t('dashboard.sendMessage')}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold text-on-gold hover:bg-gold-hover disabled:opacity-50"
               >
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
@@ -980,9 +988,12 @@ export const WorkspaceCommandCenter: React.FC = () => {
 
       <ConfirmDialog
         open={confirmClearOpen}
-        title="Clear channel messages?"
-        description={`This deletes all messages in ${channel === 'squad-group' ? '#squad-group' : `@${activeAgentObj?.name || channel}`} for ${ws?.name || 'this workspace'}.`}
-        confirmLabel="Clear Channel"
+        title={t('dashboard.clearChannelTitle')}
+        description={t('dashboard.clearChannelDesc', {
+          channel: channel === 'squad-group' ? '#squad-group' : `@${activeAgentObj?.name || channel}`,
+          workspace: ws?.name || 'PadAI',
+        })}
+        confirmLabel={t('dashboard.clearChannelAction')}
         busy={clearChannelMutation.isPending}
         onConfirm={() => clearChannelMutation.mutate()}
         onCancel={() => setConfirmClearOpen(false)}

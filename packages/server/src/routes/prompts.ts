@@ -4,6 +4,7 @@ import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.js';
 import { prompts } from '../db/schema.js';
+import { formatZodValidationMessage, resolveRequestLocale, tServer } from '../i18n/index.js';
 
 const promptSchema = z.object({
   title: z.string().min(1).max(120),
@@ -55,9 +56,10 @@ promptsRouter.get('/', (c) => {
 });
 
 promptsRouter.post('/', async (c) => {
+  const locale = resolveRequestLocale(c);
   const body = await c.req.json();
   const parsed = promptSchema.safeParse(body);
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   const now = Date.now();
   const id = `prompt-${crypto.randomUUID().slice(0, 8)}`;
@@ -82,9 +84,10 @@ promptsRouter.post('/', async (c) => {
 });
 
 promptsRouter.post('/:id/duplicate', (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const existing = db.select().from(prompts).where(eq(prompts.id, id)).get();
-  if (!existing) return c.json({ error: 'Prompt not found' }, 404);
+  if (!existing) return c.json({ error: tServer(locale, 'errors.promptNotFound') }, 404);
 
   const now = Date.now();
   const newId = `prompt-${crypto.randomUUID().slice(0, 8)}`;
@@ -102,13 +105,14 @@ promptsRouter.post('/:id/duplicate', (c) => {
 });
 
 promptsRouter.put('/:id', async (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const existing = db.select().from(prompts).where(eq(prompts.id, id)).get();
-  if (!existing) return c.json({ error: 'Prompt not found' }, 404);
+  if (!existing) return c.json({ error: tServer(locale, 'errors.promptNotFound') }, 404);
 
   const body = await c.req.json();
   const parsed = promptSchema.partial().safeParse(body);
-  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
   const updated = {
     title: parsed.data.title?.trim() ?? existing.title,
@@ -126,9 +130,10 @@ promptsRouter.put('/:id', async (c) => {
 });
 
 promptsRouter.delete('/:id', (c) => {
+  const locale = resolveRequestLocale(c);
   const id = c.req.param('id');
   const existing = db.select().from(prompts).where(eq(prompts.id, id)).get();
-  if (!existing) return c.json({ error: 'Prompt not found' }, 404);
+  if (!existing) return c.json({ error: tServer(locale, 'errors.promptNotFound') }, 404);
   db.delete(prompts).where(eq(prompts.id, id)).run();
   return c.json({ ok: true });
 });
