@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, FolderTree, Hash, SlidersHorizontal, X } fro
 import { FileTreePanel } from '@/components/workspace/FileTreePanel';
 import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
+import { useAppStore } from '@/store/useAppStore';
 import type { Agent, FileTreeNode } from '@/types/padai';
 
 interface WorkspaceSidebarPaneProps {
@@ -14,13 +15,13 @@ interface WorkspaceSidebarPaneProps {
   channel: string;
   onSelectChannel: (channel: string) => void;
   squadAgents: Agent[];
-  agentStatuses: Record<string, 'idle' | 'thinking' | 'coding'>;
+  agentStatuses?: Record<string, 'idle' | 'thinking' | 'coding'>;
   filesTree: FileTreeNode[];
   onSelectFile: (filePath: string) => void;
   onOpenSetup: () => void;
 }
 
-export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = ({
+export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = React.memo(({
   collapsed,
   onToggleCollapse,
   onExpand,
@@ -29,12 +30,14 @@ export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = ({
   channel,
   onSelectChannel,
   squadAgents,
-  agentStatuses,
+  agentStatuses: propAgentStatuses,
   filesTree,
   onSelectFile,
   onOpenSetup,
 }) => {
   const { t } = useTranslation();
+  const storeAgentStatuses = useAppStore((s) => s.agentStatuses);
+  const agentStatuses = propAgentStatuses ?? storeAgentStatuses;
   const effectiveCollapsed = isMobileDrawer ? false : collapsed;
 
   return (
@@ -239,4 +242,4 @@ export const WorkspaceSidebarPane: React.FC<WorkspaceSidebarPaneProps> = ({
       )}
     </div>
   );
-};
+});

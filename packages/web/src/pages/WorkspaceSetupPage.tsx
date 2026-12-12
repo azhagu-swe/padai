@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check, Cpu, Plus, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -118,12 +118,18 @@ export const WorkspaceSetupPage: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [drawerOpen, continueMutation]);
 
-  if (isLoading || !wsData?.workspace) {
+  const ws = wsData?.workspace;
+  const scan = wsData?.scan;
+  const selectedAgentSet = useMemo(() => new Set(selectedAgents), [selectedAgents]);
+  const recommendedAgentSet = useMemo(
+    () => new Set(scan?.recommendedAgentIds || []),
+    [scan?.recommendedAgentIds],
+  );
+  const selectedSkillSet = useMemo(() => new Set(selectedSkills), [selectedSkills]);
+
+  if (isLoading || !ws) {
     return <div className="p-8 text-sm text-text-muted">Scanning repository...</div>;
   }
-
-  const ws = wsData.workspace;
-  const scan = wsData.scan;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
@@ -202,8 +208,8 @@ export const WorkspaceSetupPage: React.FC = () => {
 
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {(agentsData?.agents || []).map((agent) => {
-            const active = selectedAgents.includes(agent.id);
-            const recommended = scan?.recommendedAgentIds.includes(agent.id);
+            const active = selectedAgentSet.has(agent.id);
+            const recommended = recommendedAgentSet.has(agent.id);
             return (
               <button
                 key={agent.id}
@@ -261,7 +267,7 @@ export const WorkspaceSetupPage: React.FC = () => {
         </h2>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {(skillsData?.skills || []).map((skill) => {
-            const active = selectedSkills.includes(skill.id);
+            const active = selectedSkillSet.has(skill.id);
             return (
               <button
                 key={skill.id}

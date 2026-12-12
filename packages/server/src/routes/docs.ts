@@ -150,27 +150,55 @@ function resolveDocFilePath(lang: DocLanguageMeta['id'], slug: DocChapterDefinit
   return target;
 }
 
+interface CachedDocEntry {
+  mtimeMs: number;
+  title: string;
+  content: string;
+  headings: DocHeading[];
+  readingTimeMin: number;
+}
+
+const MAX_DOC_CACHE = 24;
+const docCache = new Map<string, CachedDocEntry>();
+
+async function pathExists(filePath: string): Promise<boolean> {
+  try {
+    await fs.promises.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const docsRouter = new Hono();
 
-docsRouter.get('/', (c) => {
+docsRouter.get('/', async (c) => {
   const langQuery = c.req.query('lang');
   const requestedLang = langQuery && LANGUAGE_MAP.has(langQuery)
     ? (langQuery as DocLanguageMeta['id'])
     : null;
 
-  const chapters = CHAPTERS.map((chapter) => {
-    const available = requestedLang
-      ? fs.existsSync(resolveDocFilePath(requestedLang, chapter.slug))
-      : LANGUAGES.some((lang) => fs.existsSync(resolveDocFilePath(lang.id, chapter.slug)));
+  const chapters = await Promise.all(
+    CHAPTERS.map(async (chapter) => {
+      let available = false;
+      if (requestedLang) {
+        available = await pathExists(resolveDocFilePath(requestedLang, chapter.slug));
+      } else {
+        const checks = await Promise.all(
+          LANGUAGES.map((lang) => pathExists(resolveDocFilePath(lang.id, chapter.slug))),
+        );
+        available = checks.some(Boolean);
+      }
 
-    return {
-      slug: chapter.slug,
-      number: chapter.number,
-      title: chapter.title,
-      description: chapter.description,
-      available,
-    };
-  });
+      return {
+        slug: chapter.slug,
+        number: chapter.number,
+        title: chapter.title,
+        description: chapter.description,
+        available,
+      };
+    }),
+  );
 
   return c.json({
     languages: LANGUAGES.map(({ id, label, nativeLabel }) => ({
@@ -182,7 +210,7 @@ docsRouter.get('/', (c) => {
   });
 });
 
-docsRouter.get('/:lang/:slug', (c) => {
+docsRouter.get('/:lang/:slug', async (c) => {
   const locale = resolveRequestLocale(c);
   const langParam = c.req.param('lang');
   const slugParam = c.req.param('slug');
@@ -195,15 +223,43 @@ docsRouter.get('/:lang/:slug', (c) => {
   }
 
   const filePath = resolveDocFilePath(langMeta.id, chapterMeta.slug);
-  if (!fs.existsSync(filePath)) {
+  let stat: fs.Stats;
+  try {
+    stat = await fs.promises.stat(filePath);
+  } catch {
     return c.json({ error: tServer(locale, 'errors.docNotFound') }, 404);
   }
 
-  const content = fs.readFileSync(filePath, 'utf8');
+  const cacheKey = `${langMeta.id}:${chapterMeta.slug}`;
+  const cached = docCache.get(cacheKey);
+  if (cached && cached.mtimeMs === stat.mtimeMs) {
+    return c.json({
+      lang: langMeta.id,
+      slug: chapterMeta.slug,
+      title: cached.title,
+      content: cached.content,
+      headings: cached.headings,
+      readingTimeMin: cached.readingTimeMin,
+    });
+  }
+
+  const content = await fs.promises.readFile(filePath, 'utf8');
   const headings = parseHeadings(content);
   const firstH1 = headings.find((h) => h.level === 1);
   const title = firstH1 ? firstH1.text : chapterMeta.title;
   const readingTimeMin = computeReadingTimeMin(content);
+
+  if (docCache.size >= MAX_DOC_CACHE) {
+    const oldest = docCache.keys().next().value;
+    if (oldest !== undefined) docCache.delete(oldest);
+  }
+  docCache.set(cacheKey, {
+    mtimeMs: stat.mtimeMs,
+    title,
+    content,
+    headings,
+    readingTimeMin,
+  });
 
   return c.json({
     lang: langMeta.id,

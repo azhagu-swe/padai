@@ -71,18 +71,16 @@ const THEME_CARDS: ThemeCardSpec[] = [
 export const SettingsModal: React.FC = () => {
   const navigate = useNavigate();
   const { t, language, setLanguage } = useTranslation();
-  const {
-    settingsOpen,
-    setSettingsOpen,
-    theme,
-    setTheme,
-    sidebarCollapsed,
-    toggleSidebar,
-    workspaceSidebarCollapsed,
-    toggleWorkspaceSidebar,
-    composerCompact,
-    setComposerCompact,
-  } = useAppStore();
+  const settingsOpen = useAppStore((s) => s.settingsOpen);
+  const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
+  const theme = useAppStore((s) => s.theme);
+  const setTheme = useAppStore((s) => s.setTheme);
+  const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const workspaceSidebarCollapsed = useAppStore((s) => s.workspaceSidebarCollapsed);
+  const toggleWorkspaceSidebar = useAppStore((s) => s.toggleWorkspaceSidebar);
+  const composerCompact = useAppStore((s) => s.composerCompact);
+  const setComposerCompact = useAppStore((s) => s.setComposerCompact);
 
   const themeLabels: Record<ThemeMode, { label: string; subtitle: string }> = {
     dark: { label: t('settings.themeDarkName'), subtitle: t('settings.themeDarkSub') },

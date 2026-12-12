@@ -118,9 +118,18 @@ export function searchWorkspaceFiles(
   return results;
 }
 
+function isExistingDir(dirPath: string): boolean {
+  try {
+    return fs.statSync(dirPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 export async function buildWorkspaceFileTree(rootPath: string, maxDepth = 4): Promise<FileTreeNode[]> {
-  const gitMap = await getGitStatusMap(rootPath);
+  const gitPromise = getGitStatusMap(rootPath);
   const resolvedRoot = path.resolve(rootPath);
+  const fileNodes: FileTreeNode[] = [];
 
   function readDir(dir: string, depth: number): FileTreeNode[] {
     if (depth > maxDepth) return [];
@@ -132,7 +141,9 @@ export async function buildWorkspaceFileTree(rootPath: string, maxDepth = 4): Pr
     }
 
     entries.sort((a, b) => {
-      if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1;
+      const aDir = a.isDirectory();
+      const bDir = b.isDirectory();
+      if (aDir !== bDir) return aDir ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
 
@@ -150,19 +161,31 @@ export async function buildWorkspaceFileTree(rootPath: string, maxDepth = 4): Pr
           children: readDir(fullPath, depth + 1),
         });
       } else {
-        nodes.push({
+        const node: FileTreeNode = {
           name: entry.name,
           path: relPath,
           type: 'file',
-          gitStatus: gitMap.get(relPath),
-        });
+        };
+        nodes.push(node);
+        fileNodes.push(node);
       }
     }
     return nodes;
   }
 
-  return readDir(resolvedRoot, 0);
+  const tree = readDir(resolvedRoot, 0);
+  const gitMap = await gitPromise;
+  if (gitMap.size > 0) {
+    for (const node of fileNodes) {
+      const st = gitMap.get(node.path);
+      if (st !== undefined) node.gitStatus = st;
+    }
+  }
+
+  return tree;
 }
+
+const MAX_WORKSPACE_FILE_CHARS = 256 * 1024;
 
 export function readWorkspaceFile(
   rootPath: string,
@@ -170,12 +193,28 @@ export function readWorkspaceFile(
   locale: ServerLocale = 'en',
 ): string {
   const full = resolveSafeWorkspacePath(rootPath, relativePath, locale);
-  if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(full);
+  } catch {
     throw new Error(tServer(locale, 'errors.fileNotFound', { path: relativePath }));
   }
-  const stat = fs.statSync(full);
-  if (stat.size > 256 * 1024) {
-    return fs.readFileSync(full, 'utf8').slice(0, 256 * 1024) + '\n\n/* ...truncated (>256KB) */';
+  if (stat.isDirectory()) {
+    throw new Error(tServer(locale, 'errors.fileNotFound', { path: relativePath }));
+  }
+  if (stat.size > MAX_WORKSPACE_FILE_CHARS) {
+    const maxBytes = Math.min(stat.size, MAX_WORKSPACE_FILE_CHARS * 4);
+    const buf = Buffer.allocUnsafe(maxBytes);
+    const fd = fs.openSync(full, 'r');
+    try {
+      const bytesRead = fs.readSync(fd, buf, 0, maxBytes, 0);
+      return (
+        buf.subarray(0, bytesRead).toString('utf8').slice(0, MAX_WORKSPACE_FILE_CHARS) +
+        '\n\n/* ...truncated (>256KB) */'
+      );
+    } finally {
+      fs.closeSync(fd);
+    }
   }
   return fs.readFileSync(full, 'utf8');
 }
@@ -186,8 +225,16 @@ export function writeWorkspaceFile(rootPath: string, relativePath: string, conte
   fs.writeFileSync(full, content, 'utf8');
 }
 
+let cachedWindowsDrives: string[] | null = null;
+let cachedDrivesAt = 0;
+const DRIVES_CACHE_TTL_MS = 10_000;
+
 function detectWindowsDrives(): string[] {
   if (process.platform !== 'win32') return [];
+  const now = Date.now();
+  if (cachedWindowsDrives && now - cachedDrivesAt < DRIVES_CACHE_TTL_MS) {
+    return cachedWindowsDrives;
+  }
   const drives: string[] = [];
   for (let code = 65; code <= 90; code++) {
     const drive = `${String.fromCharCode(code)}:\\`;
@@ -197,6 +244,8 @@ function detectWindowsDrives(): string[] {
       // ignore inaccessible drives
     }
   }
+  cachedWindowsDrives = drives;
+  cachedDrivesAt = now;
   return drives;
 }
 
@@ -209,7 +258,7 @@ export function listLocalDirectories(dirPath?: string): {
   let target = path.resolve(dirPath && dirPath.trim() ? dirPath.trim() : os.homedir());
 
   // Gracefully walk up to nearest existing directory, or fall back to homedir
-  while (target && (!fs.existsSync(target) || !fs.statSync(target).isDirectory())) {
+  while (target && !isExistingDir(target)) {
     const parent = path.dirname(target);
     if (parent === target) {
       target = os.homedir();
@@ -218,7 +267,7 @@ export function listLocalDirectories(dirPath?: string): {
     target = parent;
   }
 
-  if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
+  if (!isExistingDir(target)) {
     target = os.homedir();
   }
 

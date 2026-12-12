@@ -434,60 +434,62 @@ Scan the repo and propose concrete additions across these **5 Agent-Native Pilla
 export function ensureSeedData(): void {
   const now = Date.now();
 
-  for (const s of BUILTIN_SKILLS) {
-    db.insert(skills)
-      .values({
-        id: s.id,
-        name: s.name,
-        slug: s.slug,
-        description: s.description,
-        triggerPatterns: JSON.stringify(s.triggerPatterns),
-        allowedTools: JSON.stringify(s.allowedTools),
-        instructionsMd: s.instructionsMd,
-        isBuiltin: 1,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoNothing()
-      .run();
-  }
+  db.transaction((tx) => {
+    for (const s of BUILTIN_SKILLS) {
+      tx.insert(skills)
+        .values({
+          id: s.id,
+          name: s.name,
+          slug: s.slug,
+          description: s.description,
+          triggerPatterns: JSON.stringify(s.triggerPatterns),
+          allowedTools: JSON.stringify(s.allowedTools),
+          instructionsMd: s.instructionsMd,
+          isBuiltin: 1,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing()
+        .run();
+    }
 
-  for (const a of BUILTIN_AGENTS) {
-    db.insert(agents)
-      .values({
-        id: a.id,
-        name: a.name,
-        roleTitle: a.roleTitle,
-        avatarColor: a.avatarColor,
-        systemPrompt: a.systemPrompt,
-        defaultProvider: a.defaultProvider,
-        defaultModel: a.defaultModel,
-        skillIds: JSON.stringify(a.skillIds),
-        isBuiltin: 1,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoNothing()
-      .run();
-  }
+    for (const a of BUILTIN_AGENTS) {
+      tx.insert(agents)
+        .values({
+          id: a.id,
+          name: a.name,
+          roleTitle: a.roleTitle,
+          avatarColor: a.avatarColor,
+          systemPrompt: a.systemPrompt,
+          defaultProvider: a.defaultProvider,
+          defaultModel: a.defaultModel,
+          skillIds: JSON.stringify(a.skillIds),
+          isBuiltin: 1,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing()
+        .run();
+    }
 
-  for (const p of BUILTIN_PROMPTS) {
-    db.insert(prompts)
-      .values({
-        id: p.id,
-        title: p.title,
-        slug: p.slug,
-        category: p.category,
-        description: p.description,
-        content: p.content,
-        tags: JSON.stringify(p.tags),
-        isBuiltin: 1,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoNothing()
-      .run();
-  }
+    for (const p of BUILTIN_PROMPTS) {
+      tx.insert(prompts)
+        .values({
+          id: p.id,
+          title: p.title,
+          slug: p.slug,
+          category: p.category,
+          description: p.description,
+          content: p.content,
+          tags: JSON.stringify(p.tags),
+          isBuiltin: 1,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing()
+        .run();
+    }
+  });
 }
 
 const isDirectRun =

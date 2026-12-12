@@ -11,7 +11,7 @@ import {
   verifyProviderCredential,
   type ProviderId,
 } from '../services/ai-providers.js';
-import { encryptSecret, maskSecret } from '../services/crypto.js';
+import { decryptSecret, encryptSecret, maskSecret } from '../services/crypto.js';
 
 const verifySchema = z.object({
   provider: z.enum(['anthropic', 'google', 'openai', 'ollama']),
@@ -25,15 +25,22 @@ export const byokRouter = new Hono();
 
 byokRouter.get('/', (c) => {
   const locale = resolveRequestLocale(c);
+  const rows = db.select().from(byokKeys).all();
+  const rowByProvider = new Map(rows.map((r) => [r.provider, r]));
+
   const providers = (Object.keys(PROVIDER_CATALOG) as ProviderId[]).map((provider) => {
-    const row = db.select().from(byokKeys).where(eq(byokKeys.provider, provider)).get();
+    const row = rowByProvider.get(provider);
     const envFallback = !row ? getCredentialForProvider(provider) : null;
     const catalog = PROVIDER_CATALOG[provider];
     const providerLabelKey = `providers.${provider}Label` as const;
     let maskedKey = '';
     if (row && row.encryptedSecret) {
-      const cred = getCredentialForProvider(provider);
-      maskedKey = cred?.secret ? maskSecret(cred.secret) : '••••••••';
+      try {
+        const secret = decryptSecret(row.encryptedSecret);
+        maskedKey = secret ? maskSecret(secret) : '••••••••';
+      } catch {
+        maskedKey = '••••••••';
+      }
     } else if (envFallback?.secret) {
       maskedKey = maskSecret(envFallback.secret);
     }

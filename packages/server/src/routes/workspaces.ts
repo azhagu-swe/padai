@@ -157,15 +157,16 @@ workspacesRouter.post('/init', async (c) => {
 
   let workspaceRow: typeof workspaces.$inferSelect;
   if (existing) {
-    db.update(workspaces)
+    workspaceRow = db
+      .update(workspaces)
       .set({
         techStack: JSON.stringify(scan.techStack),
         gitRemote: gitRemote ?? existing.gitRemote,
         lastOpenedAt: now,
       })
       .where(eq(workspaces.id, existing.id))
-      .run();
-    workspaceRow = db.select().from(workspaces).where(eq(workspaces.id, existing.id)).get()!;
+      .returning()
+      .get()!;
   } else {
     const id = `ws-${crypto.randomUUID().slice(0, 8)}`;
     workspaceRow = {
@@ -228,11 +229,12 @@ workspacesRouter.post('/:id/rescan', (c) => {
   if (!row) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
 
   const scan = scanRepository(row.rootPath);
-  db.update(workspaces)
+  const updated = db
+    .update(workspaces)
     .set({ techStack: JSON.stringify(scan.techStack) })
     .where(eq(workspaces.id, id))
-    .run();
-  const updated = db.select().from(workspaces).where(eq(workspaces.id, id)).get()!;
+    .returning()
+    .get()!;
   return c.json({ workspace: hydrateWorkspace(updated), scan });
 });
 
@@ -246,7 +248,8 @@ workspacesRouter.put('/:id/squad', async (c) => {
   const parsed = squadSchema.safeParse(body);
   if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
 
-  db.update(workspaces)
+  const updated = db
+    .update(workspaces)
     .set({
       squadAgentIds: parsed.data.squadAgentIds
         ? JSON.stringify(parsed.data.squadAgentIds)
@@ -262,9 +265,9 @@ workspacesRouter.put('/:id/squad', async (c) => {
       lastOpenedAt: Date.now(),
     })
     .where(eq(workspaces.id, id))
-    .run();
+    .returning()
+    .get()!;
 
-  const updated = db.select().from(workspaces).where(eq(workspaces.id, id)).get()!;
   return c.json({ workspace: hydrateWorkspace(updated) });
 });
 
@@ -303,15 +306,17 @@ workspacesRouter.get('/:id/file', (c) => {
 workspacesRouter.get('/:id/messages', (c) => {
   const id = c.req.param('id');
   const channel = c.req.query('channel');
+  const condition = channel
+    ? and(eq(messages.workspaceId, id), eq(messages.channel, channel))
+    : eq(messages.workspaceId, id);
   const rows = db
     .select()
     .from(messages)
-    .where(eq(messages.workspaceId, id))
+    .where(condition)
     .orderBy(asc(messages.createdAt))
     .all();
 
-  const filtered = channel ? rows.filter((r) => r.channel === channel) : rows;
-  return c.json({ messages: filtered.map(hydrateMessage) });
+  return c.json({ messages: rows.map(hydrateMessage) });
 });
 
 workspacesRouter.delete('/:id/messages', (c) => {

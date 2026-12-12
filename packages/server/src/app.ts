@@ -51,11 +51,15 @@ export function createApp() {
 
   if (shouldServeStatic && fs.existsSync(webDist)) {
     const relRoot = (path.relative(process.cwd(), webDist) || '.').replace(/\\/g, '/');
+    const indexHtmlPath = path.join(webDist, 'index.html');
+    const cachedIndexHtml = fs.existsSync(indexHtmlPath)
+      ? fs.readFileSync(indexHtmlPath, 'utf8')
+      : null;
+
     app.use('/*', serveStatic({ root: relRoot }));
     app.get('*', (c) => {
-      const indexHtml = path.join(webDist, 'index.html');
-      if (fs.existsSync(indexHtml)) {
-        return c.html(fs.readFileSync(indexHtml, 'utf8'));
+      if (cachedIndexHtml !== null) {
+        return c.html(cachedIndexHtml);
       }
       return c.notFound();
     });

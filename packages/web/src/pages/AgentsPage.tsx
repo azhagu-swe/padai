@@ -29,7 +29,7 @@ export const AgentsPage: React.FC = () => {
   const qc = useQueryClient();
   const { pushToast } = useToast();
   const { t } = useTranslation();
-  const { agentStatuses } = useAppStore();
+  const agentStatuses = useAppStore((s) => s.agentStatuses);
   const [search, setSearch] = useState('');
   const [filterKind, setFilterKind] = useState<'all' | 'builtin' | 'custom'>('all');
   const [editing, setEditing] = useState<Partial<Agent> | null>(null);
@@ -87,6 +87,8 @@ export const AgentsPage: React.FC = () => {
   });
 
   const allAgents = agentsData?.agents || [];
+  const builtinCount = useMemo(() => allAgents.filter((a) => a.isBuiltin).length, [allAgents]);
+  const customCount = allAgents.length - builtinCount;
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allAgents.filter((a) => {
@@ -167,8 +169,8 @@ export const AgentsPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           {[
             { id: 'all', label: `All (${allAgents.length})` },
-            { id: 'builtin', label: `Squad Core (${allAgents.filter((a) => a.isBuiltin).length})` },
-            { id: 'custom', label: `Custom (${allAgents.filter((a) => !a.isBuiltin).length})` },
+            { id: 'builtin', label: `Squad Core (${builtinCount})` },
+            { id: 'custom', label: `Custom (${customCount})` },
           ].map((pill) => (
             <button
               key={pill.id}

@@ -10,7 +10,7 @@ interface FileTreePanelProps {
   onSelectFile: (filePath: string) => void;
 }
 
-export const FileTreePanel: React.FC<FileTreePanelProps> = ({
+export const FileTreePanel: React.FC<FileTreePanelProps> = React.memo(({
   nodes,
   depth = 0,
   onSelectFile,
@@ -88,4 +88,4 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
       })}
     </div>
   );
-};
+});

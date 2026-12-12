@@ -32,12 +32,15 @@ class WsHub {
   }
 
   broadcast(event: WsServerEvent): void {
-    const payload = JSON.stringify(event);
+    if (this.clients.size === 0) return;
+    const eventWorkspaceId = 'workspaceId' in event ? event.workspaceId : undefined;
+    let payload: string | null = null;
     for (const client of this.clients) {
       if (client.ws.readyState !== 1) continue;
-      if ('workspaceId' in event && client.workspaceId && client.workspaceId !== event.workspaceId) {
+      if (eventWorkspaceId && client.workspaceId && client.workspaceId !== eventWorkspaceId) {
         continue;
       }
+      if (payload === null) payload = JSON.stringify(event);
       client.ws.send(payload);
     }
   }

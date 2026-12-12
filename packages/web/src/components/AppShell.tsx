@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   BookOpen,
@@ -25,8 +25,13 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAppStore, type ThemeMode } from '@/store/useAppStore';
 import { BrandLogo } from './BrandLogo';
-import { QuickSwitcherModal } from './QuickSwitcherModal';
-import { SettingsModal } from './SettingsModal';
+
+const QuickSwitcherModal = lazy(() =>
+  import('./QuickSwitcherModal').then((m) => ({ default: m.QuickSwitcherModal })),
+);
+const SettingsModal = lazy(() =>
+  import('./SettingsModal').then((m) => ({ default: m.SettingsModal })),
+);
 
 const THEME_META: Record<ThemeMode, { labelKey: string; Icon: React.FC<{ className?: string }> }> = {
   dark: { labelKey: 'settings.themeDarkName', Icon: Moon },
@@ -39,26 +44,36 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS = [
+const DESKTOP_NAV_ITEMS = [
   { labelKey: 'navigation.workspace', to: '/workspace', icon: FolderKanban, match: '/workspace' },
   { labelKey: 'navigation.agents', to: '/agents', icon: Bot, match: '/agents' },
   { labelKey: 'navigation.skills', to: '/skills', icon: Sparkles, match: '/skills' },
   { labelKey: 'navigation.prompts', to: '/prompts', icon: MessageSquareText, match: '/prompts' },
   { labelKey: 'navigation.docs', to: '/docs', icon: BookOpen, match: '/docs' },
+  { labelKey: 'navigation.byokVault', to: '/keys', icon: KeyRound, match: '/keys' },
+];
+
+const MOBILE_NAV_TABS = [
+  { labelKey: 'navigation.workspace', to: '/workspace', icon: FolderKanban },
+  { labelKey: 'navigation.agents', to: '/agents', icon: Bot },
+  { labelKey: 'navigation.skills', to: '/skills', icon: Sparkles },
+  { labelKey: 'navigation.prompts', to: '/prompts', icon: MessageSquareText },
+  { labelKey: 'navigation.keysShort', to: '/keys', icon: KeyRound },
+  { labelKey: 'navigation.docs', to: '/docs', icon: BookOpen },
 ];
 
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { t, language, toggleLanguage } = useTranslation();
-  const {
-    theme,
-    toggleTheme,
-    sidebarCollapsed,
-    toggleSidebar,
-    setQuickSwitcherOpen,
-    setSettingsOpen,
-  } = useAppStore();
+  const theme = useAppStore((s) => s.theme);
+  const toggleTheme = useAppStore((s) => s.toggleTheme);
+  const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const quickSwitcherOpen = useAppStore((s) => s.quickSwitcherOpen);
+  const setQuickSwitcherOpen = useAppStore((s) => s.setQuickSwitcherOpen);
+  const settingsOpen = useAppStore((s) => s.settingsOpen);
+  const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const [wsDropdownOpen, setWsDropdownOpen] = useState(false);
 
   const { data: byokData } = useQuery({
@@ -197,7 +212,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 {t('navigation.navigateHeading')}
               </span>
             )}
-            {[...NAV_ITEMS, { labelKey: 'navigation.byokVault', to: '/keys', icon: KeyRound, match: '/keys' }].map(
+            {DESKTOP_NAV_ITEMS.map(
               (item) => {
                 const active = location.pathname.startsWith(item.match);
                 const Icon = item.icon;
@@ -370,14 +385,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border-hairline bg-bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
         aria-label="Mobile Navigation"
       >
-        {[
-          { label: t('navigation.workspace'), to: '/workspace', icon: FolderKanban },
-          { label: t('navigation.agents'), to: '/agents', icon: Bot },
-          { label: t('navigation.skills'), to: '/skills', icon: Sparkles },
-          { label: t('navigation.prompts'), to: '/prompts', icon: MessageSquareText },
-          { label: t('navigation.keysShort'), to: '/keys', icon: KeyRound },
-          { label: t('navigation.docs'), to: '/docs', icon: BookOpen },
-        ].map((tab) => {
+        {MOBILE_NAV_TABS.map((tab) => {
           const active = location.pathname.startsWith(tab.to);
           const Icon = tab.icon;
           return (
@@ -394,14 +402,22 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 <span aria-hidden="true" className="absolute top-0 h-0.5 w-8 rounded-full bg-gold" />
               )}
               <Icon className="h-4 w-4" aria-hidden="true" />
-              <span>{tab.label}</span>
+              <span>{t(tab.labelKey)}</span>
             </Link>
           );
         })}
       </nav>
 
-      <QuickSwitcherModal />
-      <SettingsModal />
+      {quickSwitcherOpen && (
+        <Suspense fallback={null}>
+          <QuickSwitcherModal />
+        </Suspense>
+      )}
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal />
+        </Suspense>
+      )}
     </div>
   );
 };

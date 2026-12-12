@@ -10,7 +10,7 @@ interface DiffCardProps {
   onAction: (artifactId: string, action: 'accept' | 'reject') => Promise<void>;
 }
 
-export const DiffCard: React.FC<DiffCardProps> = ({ artifact, onAction }) => {
+export const DiffCard: React.FC<DiffCardProps> = React.memo(({ artifact, onAction }) => {
   const { t } = useTranslation();
   const [viewMode, setViewMode] = useState<'unified' | 'split'>('unified');
   const [busy, setBusy] = useState(false);
@@ -31,6 +31,27 @@ export const DiffCard: React.FC<DiffCardProps> = ({ artifact, onAction }) => {
     }
     return { added, removed };
   }, [hunks]);
+
+  const splitViewData = useMemo(() => {
+    if (viewMode !== 'split') return null;
+    const oldEntries: Array<{ key: string; line: string; removed?: boolean }> = [];
+    const newEntries: Array<{ key: string; line: string; added?: boolean }> = [];
+    for (let idx = 0; idx < hunks.length; idx++) {
+      const part = hunks[idx];
+      const lines = part.value.replace(/\n$/, '').split('\n');
+      if (!part.added) {
+        for (let lIdx = 0; lIdx < lines.length; lIdx++) {
+          oldEntries.push({ key: `old-${idx}-${lIdx}`, line: lines[lIdx], removed: part.removed });
+        }
+      }
+      if (!part.removed) {
+        for (let lIdx = 0; lIdx < lines.length; lIdx++) {
+          newEntries.push({ key: `new-${idx}-${lIdx}`, line: lines[lIdx], added: part.added });
+        }
+      }
+    }
+    return { oldEntries, newEntries };
+  }, [hunks, viewMode]);
 
   const handleAction = async (action: 'accept' | 'reject') => {
     setBusy(true);
@@ -173,48 +194,34 @@ export const DiffCard: React.FC<DiffCardProps> = ({ artifact, onAction }) => {
         <div className="grid max-h-72 grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border-hairline overflow-auto bg-bg-terminal font-mono text-xs leading-5 text-slate-200 tabular-nums">
           <div className="p-2">
             <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-400">Original</div>
-            {hunks
-              .filter((p) => !p.added)
-              .map((part, idx) =>
-                part.value
-                  .replace(/\n$/, '')
-                  .split('\n')
-                  .map((line, lIdx) => (
-                    <div
-                      key={`old-${idx}-${lIdx}`}
-                      className={cn(
-                        'whitespace-pre px-1.5',
-                        part.removed && 'bg-rose-500/15 text-rose-300',
-                      )}
-                    >
-                      {line}
-                    </div>
-                  )),
-              )}
+            {splitViewData?.oldEntries.map((entry) => (
+              <div
+                key={entry.key}
+                className={cn(
+                  'whitespace-pre px-1.5',
+                  entry.removed && 'bg-rose-500/15 text-rose-300',
+                )}
+              >
+                {entry.line}
+              </div>
+            ))}
           </div>
           <div className="p-2">
             <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-400">Proposed</div>
-            {hunks
-              .filter((p) => !p.removed)
-              .map((part, idx) =>
-                part.value
-                  .replace(/\n$/, '')
-                  .split('\n')
-                  .map((line, lIdx) => (
-                    <div
-                      key={`new-${idx}-${lIdx}`}
-                      className={cn(
-                        'whitespace-pre px-1.5',
-                        part.added && 'bg-emerald-500/15 text-emerald-300',
-                      )}
-                    >
-                      {line}
-                    </div>
-                  )),
-              )}
+            {splitViewData?.newEntries.map((entry) => (
+              <div
+                key={entry.key}
+                className={cn(
+                  'whitespace-pre px-1.5',
+                  entry.added && 'bg-emerald-500/15 text-emerald-300',
+                )}
+              >
+                {entry.line}
+              </div>
+            ))}
           </div>
         </div>
       )}
     </div>
   );
-};
+});

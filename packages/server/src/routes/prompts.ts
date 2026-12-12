@@ -38,21 +38,28 @@ promptsRouter.get('/', (c) => {
   const q = (c.req.query('q') || '').trim().toLowerCase();
   const category = (c.req.query('category') || '').trim().toLowerCase();
   const rows = db.select().from(prompts).orderBy(desc(prompts.isBuiltin), prompts.title).all();
-  const hydrated = rows.map(hydratePrompt);
 
-  const filtered = hydrated.filter((p) => {
-    const matchesQ =
-      !q ||
-      p.title.toLowerCase().includes(q) ||
-      p.slug.toLowerCase().includes(q) ||
-      p.description.toLowerCase().includes(q) ||
-      p.content.toLowerCase().includes(q) ||
-      p.tags.some((t) => t.toLowerCase().includes(q));
-    const matchesCat = !category || category === 'all' || p.category.toLowerCase() === category;
-    return matchesQ && matchesCat;
-  });
+  const hasCatFilter = Boolean(category && category !== 'all');
+  const out = [];
+  for (const row of rows) {
+    if (hasCatFilter && row.category.toLowerCase() !== category) continue;
+    if (q) {
+      const textHit =
+        row.title.toLowerCase().includes(q) ||
+        row.slug.toLowerCase().includes(q) ||
+        row.description.toLowerCase().includes(q) ||
+        row.content.toLowerCase().includes(q);
+      if (!textHit) {
+        const parsedTags = JSON.parse(row.tags || '[]') as string[];
+        if (!parsedTags.some((t) => t.toLowerCase().includes(q))) continue;
+        out.push({ ...row, tags: parsedTags, isBuiltin: Boolean(row.isBuiltin) });
+        continue;
+      }
+    }
+    out.push(hydratePrompt(row));
+  }
 
-  return c.json({ prompts: filtered });
+  return c.json({ prompts: out });
 });
 
 promptsRouter.post('/', async (c) => {
@@ -124,8 +131,7 @@ promptsRouter.put('/:id', async (c) => {
     updatedAt: Date.now(),
   };
 
-  db.update(prompts).set(updated).where(eq(prompts.id, id)).run();
-  const row = db.select().from(prompts).where(eq(prompts.id, id)).get()!;
+  const row = db.update(prompts).set(updated).where(eq(prompts.id, id)).returning().get()!;
   return c.json({ prompt: hydratePrompt(row) });
 });
 

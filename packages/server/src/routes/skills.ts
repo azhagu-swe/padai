@@ -36,16 +36,15 @@ export const skillsRouter = new Hono();
 skillsRouter.get('/', (c) => {
   const q = (c.req.query('q') || '').trim().toLowerCase();
   const rows = db.select().from(skills).orderBy(desc(skills.isBuiltin), skills.name).all();
-  const hydrated = rows.map(hydrateSkill);
   const filtered = q
-    ? hydrated.filter(
+    ? rows.filter(
         (s) =>
           s.name.toLowerCase().includes(q) ||
           s.slug.toLowerCase().includes(q) ||
           s.description.toLowerCase().includes(q),
       )
-    : hydrated;
-  return c.json({ skills: filtered });
+    : rows;
+  return c.json({ skills: filtered.map(hydrateSkill) });
 });
 
 skillsRouter.post('/', async (c) => {
@@ -101,8 +100,7 @@ skillsRouter.put('/:id', async (c) => {
     updatedAt: Date.now(),
   };
 
-  db.update(skills).set(updated).where(eq(skills.id, id)).run();
-  const row = db.select().from(skills).where(eq(skills.id, id)).get()!;
+  const row = db.update(skills).set(updated).where(eq(skills.id, id)).returning().get()!;
   return c.json({ skill: hydrateSkill(row) });
 });
 

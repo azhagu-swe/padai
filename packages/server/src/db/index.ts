@@ -27,6 +27,9 @@ export function getDbPath(): string {
 const dbPath = getDbPath();
 const sqlite = new Database(dbPath);
 sqlite.pragma('journal_mode = WAL');
+sqlite.pragma('synchronous = NORMAL');
+sqlite.pragma('temp_store = MEMORY');
+sqlite.pragma('cache_size = -16000');
 sqlite.pragma('foreign_keys = ON');
 
 // Ensure schema exists on first launch without manual migration steps

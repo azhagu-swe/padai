@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, KeyRound, RefreshCw, Rocket, ShieldCheck, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -135,8 +135,17 @@ export const ByokPage: React.FC = () => {
     navigate(`/workspace/${workspaceId}`);
   };
 
-  const squadAgents = (agentsData?.agents || []).filter((a) =>
-    wsData?.workspace.squadAgentIds.includes(a.id),
+  const squadAgentSet = useMemo(
+    () => new Set(wsData?.workspace.squadAgentIds || []),
+    [wsData?.workspace.squadAgentIds],
+  );
+  const squadAgents = useMemo(
+    () => (agentsData?.agents || []).filter((a) => squadAgentSet.has(a.id)),
+    [agentsData?.agents, squadAgentSet],
+  );
+  const providerMap = useMemo(
+    () => new Map((byokData?.providers || []).map((p) => [p.provider, p])),
+    [byokData?.providers],
   );
 
   return (
@@ -341,9 +350,7 @@ export const ByokPage: React.FC = () => {
                     provider: agent.defaultProvider,
                     model: agent.defaultModel,
                   };
-                  const catalogProvider = byokData?.providers.find(
-                    (p) => p.provider === current.provider,
-                  );
+                  const catalogProvider = providerMap.get(current.provider as ProviderId);
                   const modelList =
                     current.provider === 'ollama'
                       ? ollamaModels
@@ -366,7 +373,7 @@ export const ByokPage: React.FC = () => {
                           value={current.provider}
                           onChange={(e) => {
                             const nextProv = e.target.value as ProviderId;
-                            const nextCat = byokData?.providers.find((p) => p.provider === nextProv);
+                            const nextCat = providerMap.get(nextProv);
                             setOverrides((prev) => ({
                               ...prev,
                               [agent.id]: {

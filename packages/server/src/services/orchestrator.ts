@@ -19,6 +19,7 @@ import {
   resolveSafeWorkspacePath,
   searchWorkspaceFiles,
   writeWorkspaceFile,
+  type FileTreeNode,
 } from './workspace-fs.js';
 import { wsHub } from './ws-hub.js';
 
@@ -130,48 +131,66 @@ function resolveAgentModel(
   return { provider, modelId };
 }
 
+const UI_INTENT_RE = /(ui|react|css|tailwind|component|page|button|theme|frontend|layout|responsive)/i;
+const BACKEND_INTENT_RE = /(api|server|db|sqlite|drizzle|auth|endpoint|backend|route|schema|socket|docker)/i;
+const QA_INTENT_RE = /(test|vitest|pytest|security|audit|review|bug|fix|lint|check|verify)/i;
+const BUILD_INTENT_RE = /(build|create|implement|add|refactor|feature)/i;
+const mentionRegexCache = new Map<string, RegExp>();
+
+function getMentionRegex(name: string): RegExp {
+  let re = mentionRegexCache.get(name);
+  if (!re) {
+    re = new RegExp(`@${name}\\b`, 'i');
+    if (mentionRegexCache.size >= 64) mentionRegexCache.clear();
+    mentionRegexCache.set(name, re);
+  }
+  return re;
+}
+
 function selectSquadSequence(
   prompt: string,
   squadAgents: AgentRow[],
   channel: string,
 ): AgentRow[] {
   if (channel !== 'squad-group') {
-    const direct = squadAgents.find((a) => a.id === channel || `@${a.name.toLowerCase()}` === channel.toLowerCase());
+    const channelLower = channel.toLowerCase();
+    const direct = squadAgents.find(
+      (a) => a.id === channel || `@${a.name.toLowerCase()}` === channelLower,
+    );
     return direct ? [direct] : squadAgents.slice(0, 1);
   }
 
   // Check explicit @mentions
-  const mentioned = squadAgents.filter((a) =>
-    new RegExp(`@${a.name}\\b`, 'i').test(prompt),
-  );
+  const mentioned = squadAgents.filter((a) => getMentionRegex(a.name).test(prompt));
   if (mentioned.length > 0) return mentioned;
 
   const lower = prompt.toLowerCase();
+  const byName = new Map<string, AgentRow>();
+  for (const a of squadAgents) {
+    const key = a.name.toLowerCase();
+    if (!byName.has(key)) byName.set(key, a);
+  }
+
   const chosen: AgentRow[] = [];
-  const findByName = (name: string) => squadAgents.find((a) => a.name.toLowerCase() === name.toLowerCase());
+  const chosenSet = new Set<AgentRow>();
+  const addUnique = (agent?: AgentRow) => {
+    if (agent && !chosenSet.has(agent)) {
+      chosenSet.add(agent);
+      chosen.push(agent);
+    }
+  };
 
-  const thalaivan = findByName('Thalaivan') ?? squadAgents[0];
-  if (thalaivan) chosen.push(thalaivan);
+  addUnique(byName.get('thalaivan') ?? squadAgents[0]);
 
-  if (/(ui|react|css|tailwind|component|page|button|theme|frontend|layout|responsive)/i.test(lower)) {
-    const kavi = findByName('Kavi');
-    if (kavi && !chosen.includes(kavi)) chosen.push(kavi);
-  }
-  if (/(api|server|db|sqlite|drizzle|auth|endpoint|backend|route|schema|socket|docker)/i.test(lower)) {
-    const porul = findByName('Porul');
-    if (porul && !chosen.includes(porul)) chosen.push(porul);
-  }
-  if (/(test|vitest|pytest|security|audit|review|bug|fix|lint|check|verify)/i.test(lower)) {
-    const kaval = findByName('Kaval');
-    if (kaval && !chosen.includes(kaval)) chosen.push(kaval);
-  }
+  if (UI_INTENT_RE.test(lower)) addUnique(byName.get('kavi'));
+  if (BACKEND_INTENT_RE.test(lower)) addUnique(byName.get('porul'));
+  if (QA_INTENT_RE.test(lower)) addUnique(byName.get('kaval'));
 
   // For broad build requests, engage architect + relevant builder(s) up to 2-3 agents
-  if (chosen.length === 1 && /(build|create|implement|add|refactor|feature)/i.test(lower)) {
+  if (chosen.length === 1 && BUILD_INTENT_RE.test(lower)) {
     for (const candidate of squadAgents) {
-      if (!chosen.includes(candidate) && chosen.length < 3) {
-        chosen.push(candidate);
-      }
+      if (chosen.length >= 3) break;
+      addUnique(candidate);
     }
   }
 
@@ -189,9 +208,10 @@ async function runOfflineAssistTurn(params: {
   activeSkillIds: string[];
   overrides: Record<string, { provider?: string; model?: string }>;
   repoSummary: string;
+  tree: FileTreeNode[];
   locale: ServerLocale;
 }): Promise<{ text: string }> {
-  const { workspaceId, rootPath, channel, agent, userPrompt, repoSummary, locale } = params;
+  const { workspaceId, rootPath, channel, agent, userPrompt, repoSummary, tree, locale } = params;
   const streamMsgId = crypto.randomUUID();
 
   wsHub.broadcast({
@@ -203,10 +223,18 @@ async function runOfflineAssistTurn(params: {
   });
 
   try {
-    const tree = await buildWorkspaceFileTree(rootPath, 2);
-    const filePaths = tree
-      .flatMap((n) => (n.type === 'dir' ? (n.children || []).map((c) => c.path) : [n.path]))
-      .slice(0, 8);
+    const filePaths: string[] = [];
+    for (const n of tree) {
+      if (filePaths.length >= 8) break;
+      if (n.type === 'dir') {
+        for (const c of n.children || []) {
+          filePaths.push(c.path);
+          if (filePaths.length >= 8) break;
+        }
+      } else {
+        filePaths.push(n.path);
+      }
+    }
 
     const artifacts: MessageArtifact[] = [];
     const lower = userPrompt.toLowerCase();
@@ -318,6 +346,7 @@ async function runSingleAgentTurn(params: {
   activeSkillIds: string[];
   overrides: Record<string, { provider?: string; model?: string }>;
   repoSummary: string;
+  tree: FileTreeNode[];
   locale: ServerLocale;
 }): Promise<{ text: string }> {
   const { workspaceId, rootPath, safetyMode, channel, agent, activeSkillIds, overrides, locale } = params;
@@ -602,11 +631,10 @@ export async function runOrchestration(params: {
   });
 
   const squadAgentIds = parseJsonArray(ws.squadAgentIds);
-  const allAgents = db.select().from(agents).all();
   const squadAgents =
     squadAgentIds.length > 0
-      ? allAgents.filter((a) => squadAgentIds.includes(a.id))
-      : allAgents;
+      ? db.select().from(agents).where(inArray(agents.id, squadAgentIds)).all()
+      : db.select().from(agents).all();
 
   if (squadAgents.length === 0) {
     saveAndBroadcastMessage({
@@ -665,6 +693,7 @@ export async function runOrchestration(params: {
       activeSkillIds,
       overrides,
       repoSummary,
+      tree,
       locale,
     });
 

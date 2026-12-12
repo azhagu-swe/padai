@@ -29,16 +29,15 @@ export const agentsRouter = new Hono();
 agentsRouter.get('/', (c) => {
   const q = (c.req.query('q') || '').trim().toLowerCase();
   const rows = db.select().from(agents).orderBy(desc(agents.isBuiltin), agents.createdAt).all();
-  const hydrated = rows.map(hydrateAgent);
   const filtered = q
-    ? hydrated.filter(
+    ? rows.filter(
         (a) =>
           a.name.toLowerCase().includes(q) ||
           a.roleTitle.toLowerCase().includes(q) ||
           a.defaultProvider.toLowerCase().includes(q),
       )
-    : hydrated;
-  return c.json({ agents: filtered });
+    : rows;
+  return c.json({ agents: filtered.map(hydrateAgent) });
 });
 
 agentsRouter.post('/', async (c) => {
@@ -107,8 +106,7 @@ agentsRouter.put('/:id', async (c) => {
     updatedAt: Date.now(),
   };
 
-  db.update(agents).set(updated).where(eq(agents.id, id)).run();
-  const row = db.select().from(agents).where(eq(agents.id, id)).get()!;
+  const row = db.update(agents).set(updated).where(eq(agents.id, id)).returning().get()!;
   return c.json({ agent: hydrateAgent(row) });
 });
 

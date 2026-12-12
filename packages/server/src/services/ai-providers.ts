@@ -86,32 +86,60 @@ export function getCredentialForProvider(provider: ProviderId): ResolvedCredenti
   return null;
 }
 
+type ProviderFactory = (modelId: string) => LanguageModelV1;
+
+const MAX_PROVIDER_CACHE = 16;
+const providerFactoryCache = new Map<string, ProviderFactory>();
+
+function getOrCreateProviderFactory(
+  provider: ProviderId,
+  secret: string,
+  baseUrl?: string | null,
+): ProviderFactory {
+  const normalizedBase =
+    provider === 'ollama' ? (baseUrl || 'http://localhost:11434').replace(/\/+$/, '') : '';
+  const cacheKey = `${provider}:${secret}:${normalizedBase}`;
+  const cached = providerFactoryCache.get(cacheKey);
+  if (cached) {
+    // Refresh LRU order
+    providerFactoryCache.delete(cacheKey);
+    providerFactoryCache.set(cacheKey, cached);
+    return cached;
+  }
+
+  let factory: ProviderFactory;
+  switch (provider) {
+    case 'anthropic':
+      factory = createAnthropic({ apiKey: secret });
+      break;
+    case 'google':
+      factory = createGoogleGenerativeAI({ apiKey: secret });
+      break;
+    case 'openai':
+      factory = createOpenAI({ apiKey: secret });
+      break;
+    case 'ollama': {
+      const apiBase = normalizedBase.endsWith('/api') ? normalizedBase : `${normalizedBase}/api`;
+      factory = createOllama({ baseURL: apiBase });
+      break;
+    }
+  }
+
+  if (providerFactoryCache.size >= MAX_PROVIDER_CACHE) {
+    const oldest = providerFactoryCache.keys().next().value;
+    if (oldest !== undefined) providerFactoryCache.delete(oldest);
+  }
+  providerFactoryCache.set(cacheKey, factory);
+  return factory;
+}
+
 export function createLanguageModel(
   provider: ProviderId,
   modelId: string,
   secret: string,
   baseUrl?: string | null,
 ): LanguageModelV1 {
-  switch (provider) {
-    case 'anthropic': {
-      const anthropic = createAnthropic({ apiKey: secret });
-      return anthropic(modelId);
-    }
-    case 'google': {
-      const google = createGoogleGenerativeAI({ apiKey: secret });
-      return google(modelId);
-    }
-    case 'openai': {
-      const openai = createOpenAI({ apiKey: secret });
-      return openai(modelId);
-    }
-    case 'ollama': {
-      const normalized = (baseUrl || 'http://localhost:11434').replace(/\/+$/, '');
-      const apiBase = normalized.endsWith('/api') ? normalized : `${normalized}/api`;
-      const ollama = createOllama({ baseURL: apiBase });
-      return ollama(modelId);
-    }
-  }
+  return getOrCreateProviderFactory(provider, secret, baseUrl)(modelId);
 }
 
 export async function fetchOllamaModels(

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -124,6 +124,14 @@ const CODE_KEYWORDS = new Set([
   'npx',
 ]);
 
+const CODE_COMMENT_RE = /^\s*(#|\/\/|--)/;
+const CODE_TOKEN_RE =
+  /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_-]*\b|--?[A-Za-z0-9-]+|\/\/.*$)/g;
+const CAPS_IDENT_RE = /^[A-Z][A-Za-z0-9_]+$/;
+const INLINE_TOKEN_RE =
+  /(`[^`]+`|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|~~[^~]+~~|\[[^\]]+\]\([^)]+\)|<kbd>[^<]+<\/kbd>)/g;
+const LINK_EXTRACT_RE = /^\[([^\]]+)\]\(([^)]+)\)$/;
+
 function highlightCodeLine(line: string, lang: string): React.ReactNode {
   const normalized = lang.toLowerCase();
   if (!line) return '\u00A0';
@@ -140,20 +148,19 @@ function highlightCodeLine(line: string, lang: string): React.ReactNode {
       normalized === 'js' ||
       normalized === 'javascript' ||
       normalized === 'sql') &&
-    /^\s*(#|\/\/|--)/.test(line)
+    CODE_COMMENT_RE.test(line)
   ) {
     return <span className="text-slate-400 italic">{line}</span>;
   }
 
-  const tokenRegex =
-    /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_-]*\b|--?[A-Za-z0-9-]+|\/\/.*$)/g;
+  CODE_TOKEN_RE.lastIndex = 0;
 
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let keyIdx = 0;
 
-  while ((match = tokenRegex.exec(line)) !== null) {
+  while ((match = CODE_TOKEN_RE.exec(line)) !== null) {
     if (match.index > lastIndex) {
       parts.push(line.slice(lastIndex, match.index));
     }
@@ -167,11 +174,11 @@ function highlightCodeLine(line: string, lang: string): React.ReactNode {
       cls = 'text-emerald-300';
     } else if (token.startsWith('-')) {
       cls = 'text-sky-300';
-    } else if (/^\d/.test(token)) {
+    } else if (token.charCodeAt(0) >= 48 && token.charCodeAt(0) <= 57) {
       cls = 'text-amber-300';
     } else if (CODE_KEYWORDS.has(token)) {
       cls = 'text-amber-300 font-medium';
-    } else if (/^[A-Z][A-Za-z0-9_]+$/.test(token)) {
+    } else if (CAPS_IDENT_RE.test(token)) {
       cls = 'text-sky-200';
     }
 
@@ -180,7 +187,7 @@ function highlightCodeLine(line: string, lang: string): React.ReactNode {
         {token}
       </span>,
     );
-    lastIndex = tokenRegex.lastIndex;
+    lastIndex = CODE_TOKEN_RE.lastIndex;
   }
 
   if (lastIndex < line.length) {
@@ -198,10 +205,20 @@ const CodeBlockCard: React.FC<{
   code: string;
   language: string;
   onCopy: (text: string, label: string) => void;
-}> = ({ code, language, onCopy }) => {
+}> = React.memo(({ code, language, onCopy }) => {
   const [copied, setCopied] = useState(false);
   const lang = (language || 'text').trim().toLowerCase();
   const isMermaid = lang === 'mermaid';
+
+  const highlightedLines = useMemo(
+    () =>
+      code.split('\n').map((line, i) => (
+        <div key={i} className="min-w-max">
+          {isMermaid ? line || '\u00A0' : highlightCodeLine(line, lang)}
+        </div>
+      )),
+    [code, isMermaid, lang],
+  );
 
   const handleCopy = () => {
     onCopy(code, isMermaid ? 'Mermaid diagram' : `${lang} snippet`);
@@ -257,17 +274,11 @@ const CodeBlockCard: React.FC<{
       </div>
 
       <pre className="overflow-x-auto bg-bg-terminal p-4 font-mono text-[12.5px] leading-6 text-slate-100">
-        <code>
-          {code.split('\n').map((line, i) => (
-            <div key={i} className="min-w-max">
-              {isMermaid ? line || '\u00A0' : highlightCodeLine(line, lang)}
-            </div>
-          ))}
-        </code>
+        <code>{highlightedLines}</code>
       </pre>
     </div>
   );
-};
+});
 
 /* -------------------------------------------------------------------------- */
 /* Markdown Block & Inline Parser                                             */
@@ -562,21 +573,35 @@ const InlineMarkdown: React.FC<{
   currentLang: DocLanguageId;
   onNavigateDoc: (path: string, hash?: string) => void;
   onJumpAnchor: (id: string) => void;
-}> = ({ text, currentLang, onNavigateDoc, onJumpAnchor }) => {
-  const tokenRegex =
-    /(`[^`]+`|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|~~[^~]+~~|\[[^\]]+\]\([^)]+\)|<kbd>[^<]+<\/kbd>)/g;
-
-  const nodes: React.ReactNode[] = [];
+}> = React.memo(({ text, currentLang, onNavigateDoc, onJumpAnchor }) => {
+  const segments: Array<{ kind: 'text'; value: string } | { kind: 'token'; value: string }> = [];
+  INLINE_TOKEN_RE.lastIndex = 0;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
-  let k = 0;
 
-  while ((match = tokenRegex.exec(text)) !== null) {
+  while ((match = INLINE_TOKEN_RE.exec(text)) !== null) {
     if (match.index > lastIdx) {
-      nodes.push(text.slice(lastIdx, match.index));
+      segments.push({ kind: 'text', value: text.slice(lastIdx, match.index) });
+    }
+    segments.push({ kind: 'token', value: match[0] });
+    lastIdx = INLINE_TOKEN_RE.lastIndex;
+  }
+
+  if (lastIdx < text.length) {
+    segments.push({ kind: 'text', value: text.slice(lastIdx) });
+  }
+
+  if (segments.length === 0) return null;
+
+  const nodes: React.ReactNode[] = [];
+  let k = 0;
+  for (const seg of segments) {
+    if (seg.kind === 'text') {
+      nodes.push(seg.value);
+      continue;
     }
 
-    const token = match[0];
+    const token = seg.value;
     if (token.startsWith('`')) {
       nodes.push(
         <code
@@ -625,7 +650,7 @@ const InlineMarkdown: React.FC<{
         </kbd>,
       );
     } else if (token.startsWith('[')) {
-      const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      const linkMatch = LINK_EXTRACT_RE.exec(token);
       if (linkMatch) {
         const [, label, href] = linkMatch;
         const resolved = resolveInternalDocRoute(href, currentLang);
@@ -669,16 +694,10 @@ const InlineMarkdown: React.FC<{
         nodes.push(token);
       }
     }
-
-    lastIdx = tokenRegex.lastIndex;
-  }
-
-  if (lastIdx < text.length) {
-    nodes.push(text.slice(lastIdx));
   }
 
   return <>{nodes}</>;
-};
+});
 
 /* -------------------------------------------------------------------------- */
 /* Loading Skeleton                                                           */
@@ -704,6 +723,236 @@ const DocsLoadingSkeleton: React.FC = () => (
     </div>
   </div>
 );
+
+const DocsArticleBody: React.FC<{
+  blocks: MdBlock[];
+  activeLang: DocLanguageId;
+  onNavigateDoc: (path: string, hash?: string) => void;
+  onJumpAnchor: (id: string) => void;
+  onCopySectionLink: (id: string) => void;
+  onCopyCode: (text: string, label: string) => void;
+}> = React.memo(({ blocks, activeLang, onNavigateDoc, onJumpAnchor, onCopySectionLink, onCopyCode }) => (
+  <div className="max-w-none space-y-1">
+    {blocks.map((block, idx) => {
+      if (block.type === 'heading') {
+        const HeadingTag =
+          block.level === 1
+            ? 'h1'
+            : block.level === 2
+              ? 'h2'
+              : block.level === 3
+                ? 'h3'
+                : 'h4';
+        return (
+          <HeadingTag
+            key={idx}
+            id={block.id}
+            className={cn(
+              'group scroll-mt-6 flex items-center gap-2 font-[var(--font-display)] tracking-tight text-text-primary',
+              block.level === 1 &&
+                'mt-1 mb-5 border-b border-border-hairline pb-3 text-2xl font-bold sm:text-3xl',
+              block.level === 2 &&
+                'mt-9 mb-3 border-b border-border-subtle pb-2 text-xl font-bold',
+              block.level === 3 && 'mt-6 mb-2 text-base font-semibold text-gold',
+              block.level === 4 && 'mt-4 mb-1.5 text-sm font-semibold',
+            )}
+          >
+            <span>
+              <InlineMarkdown
+                text={block.raw}
+                currentLang={activeLang}
+                onNavigateDoc={onNavigateDoc}
+                onJumpAnchor={onJumpAnchor}
+              />
+            </span>
+            {block.level <= 3 && (
+              <button
+                type="button"
+                onClick={() => onCopySectionLink(block.id)}
+                aria-label={`Copy link to ${block.text}`}
+                className="opacity-0 group-hover:opacity-100 focus:opacity-100 rounded p-1 text-text-muted hover:bg-bg-elevated hover:text-gold transition-opacity"
+              >
+                <Hash className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </HeadingTag>
+        );
+      }
+
+      if (block.type === 'code') {
+        return (
+          <CodeBlockCard
+            key={idx}
+            code={block.code}
+            language={block.language}
+            onCopy={onCopyCode}
+          />
+        );
+      }
+
+      if (block.type === 'hr') {
+        return <hr key={idx} className="my-7 border-border-hairline" />;
+      }
+
+      if (block.type === 'blockquote') {
+        if (block.callout) {
+          const meta = CALLOUT_META[block.callout];
+          const Icon = meta.Icon;
+          return (
+            <div
+              key={idx}
+              className={cn(
+                'my-5 rounded-xl border-l-4 border p-4',
+                meta.borderCls,
+              )}
+            >
+              <div className={cn('mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider', meta.badgeCls)}>
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{block.title || meta.label}</span>
+              </div>
+              <div className="space-y-1.5 text-sm leading-7 text-text-secondary">
+                {block.lines.map((line, li) => (
+                  <p key={li}>
+                    <InlineMarkdown
+                      text={line}
+                      currentLang={activeLang}
+                      onNavigateDoc={onNavigateDoc}
+                      onJumpAnchor={onJumpAnchor}
+                    />
+                  </p>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <blockquote
+            key={idx}
+            className="my-5 rounded-r-xl border-l-4 border-gold/60 bg-bg-elevated/60 px-4 py-3 text-sm leading-7 text-text-secondary"
+          >
+            {block.lines.map((line, li) => (
+              <p key={li}>
+                <InlineMarkdown
+                  text={line}
+                  currentLang={activeLang}
+                  onNavigateDoc={onNavigateDoc}
+                  onJumpAnchor={onJumpAnchor}
+                />
+              </p>
+            ))}
+          </blockquote>
+        );
+      }
+
+      if (block.type === 'table') {
+        return (
+          <div
+            key={idx}
+            className="my-5 overflow-x-auto rounded-xl border border-border-hairline"
+          >
+            <table className="w-full border-collapse text-left text-xs sm:text-[13px]">
+              <thead className="border-b border-border-hairline bg-bg-elevated text-text-primary">
+                <tr>
+                  {block.headers.map((header, hi) => (
+                    <th
+                      key={hi}
+                      className={cn(
+                        'px-3.5 py-2.5 font-semibold whitespace-nowrap',
+                        block.alignments[hi] === 'center' && 'text-center',
+                        block.alignments[hi] === 'right' && 'text-right',
+                      )}
+                    >
+                      <InlineMarkdown
+                        text={header}
+                        currentLang={activeLang}
+                        onNavigateDoc={onNavigateDoc}
+                        onJumpAnchor={onJumpAnchor}
+                      />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle bg-bg-surface">
+                {block.rows.map((row, ri) => (
+                  <tr key={ri} className="hover:bg-bg-elevated/45 transition-colors">
+                    {block.headers.map((_, ci) => (
+                      <td
+                        key={ci}
+                        className={cn(
+                          'px-3.5 py-2.5 align-top leading-6 text-text-secondary',
+                          block.alignments[ci] === 'center' && 'text-center',
+                          block.alignments[ci] === 'right' && 'text-right',
+                        )}
+                      >
+                        <InlineMarkdown
+                          text={row[ci] ?? ''}
+                          currentLang={activeLang}
+                          onNavigateDoc={onNavigateDoc}
+                          onJumpAnchor={onJumpAnchor}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+
+      if (block.type === 'list') {
+        const ListTag = block.ordered ? 'ol' : 'ul';
+        return (
+          <ListTag
+            key={idx}
+            className={cn(
+              'my-3.5 space-y-1.5 pl-5 text-sm leading-7 text-text-secondary',
+              block.ordered ? 'list-decimal marker:font-mono marker:text-gold' : 'list-disc marker:text-gold',
+            )}
+          >
+            {block.items.map((item, li) => (
+              <li key={li} className={cn(item.checked !== undefined && 'list-none -ml-4 flex items-start gap-2')}>
+                {item.checked !== undefined && (
+                  <span
+                    aria-label={item.checked ? 'Completed' : 'Pending'}
+                    className={cn(
+                      'mt-1.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px]',
+                      item.checked
+                        ? 'border-status-success bg-status-success-soft text-status-success'
+                        : 'border-border-hairline bg-bg-elevated text-transparent',
+                    )}
+                  >
+                    <Check className="h-3 w-3" />
+                  </span>
+                )}
+                <span>
+                  <InlineMarkdown
+                    text={item.text}
+                    currentLang={activeLang}
+                    onNavigateDoc={onNavigateDoc}
+                    onJumpAnchor={onJumpAnchor}
+                  />
+                </span>
+              </li>
+            ))}
+          </ListTag>
+        );
+      }
+
+      return (
+        <p key={idx} className="my-3 text-sm leading-7 text-text-secondary">
+          <InlineMarkdown
+            text={block.text}
+            currentLang={activeLang}
+            onNavigateDoc={onNavigateDoc}
+            onJumpAnchor={onJumpAnchor}
+          />
+        </p>
+      );
+    })}
+  </div>
+));
 
 /* -------------------------------------------------------------------------- */
 /* DocsPage                                                                   */
@@ -795,22 +1044,25 @@ export const DocsPage: React.FC = () => {
     return () => observer.disconnect();
   }, [doc]);
 
-  const scrollToHeading = (id: string) => {
+  const scrollToHeading = useCallback((id: string) => {
     const target = document.getElementById(id);
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       setActiveHeadingId(id);
     }
-  };
+  }, []);
 
-  const navigateToDoc = (path: string, hash?: string) => {
-    navigate(path);
-    if (hash) {
-      setTimeout(() => scrollToHeading(hash), 150);
-    } else {
-      contentTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
+  const navigateToDoc = useCallback(
+    (path: string, hash?: string) => {
+      navigate(path);
+      if (hash) {
+        setTimeout(() => scrollToHeading(hash), 150);
+      } else {
+        contentTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    },
+    [navigate, scrollToHeading],
+  );
 
   const switchLanguage = (nextLang: DocLanguageId) => {
     navigate(`/docs/${nextLang}/${activeSlug}`);
@@ -821,15 +1073,28 @@ export const DocsPage: React.FC = () => {
     contentTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const copyText = async (text: string, label: string) => {
-    await navigator.clipboard.writeText(text).catch(() => {});
-    pushToast(`Copied ${label}`, 'success');
-  };
+  const copyText = useCallback(
+    async (text: string, label: string) => {
+      await navigator.clipboard.writeText(text).catch(() => {});
+      pushToast(`Copied ${label}`, 'success');
+    },
+    [pushToast],
+  );
 
-  const copySectionLink = (id: string) => {
-    const url = `${window.location.origin}/docs/${activeLang}/${activeSlug}#${id}`;
-    void copyText(url, 'section link');
-  };
+  const handleCopyCode = useCallback(
+    (text: string, label: string) => {
+      void copyText(text, label);
+    },
+    [copyText],
+  );
+
+  const copySectionLink = useCallback(
+    (id: string) => {
+      const url = `${window.location.origin}/docs/${activeLang}/${activeSlug}#${id}`;
+      void copyText(url, 'section link');
+    },
+    [activeLang, activeSlug, copyText],
+  );
 
   return (
     <div ref={contentTopRef} className="flex min-h-full flex-col bg-bg-canvas pb-20 sm:pb-8">
@@ -1091,226 +1356,14 @@ export const DocsPage: React.FC = () => {
                     )}
                   </div>
                 ) : (
-                  <div className="max-w-none space-y-1">
-                    {blocks.map((block, idx) => {
-                      if (block.type === 'heading') {
-                        const HeadingTag =
-                          block.level === 1
-                            ? 'h1'
-                            : block.level === 2
-                              ? 'h2'
-                              : block.level === 3
-                                ? 'h3'
-                                : 'h4';
-                        return (
-                          <HeadingTag
-                            key={idx}
-                            id={block.id}
-                            className={cn(
-                              'group scroll-mt-6 flex items-center gap-2 font-[var(--font-display)] tracking-tight text-text-primary',
-                              block.level === 1 &&
-                                'mt-1 mb-5 border-b border-border-hairline pb-3 text-2xl font-bold sm:text-3xl',
-                              block.level === 2 &&
-                                'mt-9 mb-3 border-b border-border-subtle pb-2 text-xl font-bold',
-                              block.level === 3 && 'mt-6 mb-2 text-base font-semibold text-gold',
-                              block.level === 4 && 'mt-4 mb-1.5 text-sm font-semibold',
-                            )}
-                          >
-                            <span>
-                              <InlineMarkdown
-                                text={block.raw}
-                                currentLang={activeLang}
-                                onNavigateDoc={navigateToDoc}
-                                onJumpAnchor={scrollToHeading}
-                              />
-                            </span>
-                            {block.level <= 3 && (
-                              <button
-                                type="button"
-                                onClick={() => copySectionLink(block.id)}
-                                aria-label={`Copy link to ${block.text}`}
-                                className="opacity-0 group-hover:opacity-100 focus:opacity-100 rounded p-1 text-text-muted hover:bg-bg-elevated hover:text-gold transition-opacity"
-                              >
-                                <Hash className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </HeadingTag>
-                        );
-                      }
-
-                      if (block.type === 'code') {
-                        return (
-                          <CodeBlockCard
-                            key={idx}
-                            code={block.code}
-                            language={block.language}
-                            onCopy={(t, label) => void copyText(t, label)}
-                          />
-                        );
-                      }
-
-                      if (block.type === 'hr') {
-                        return <hr key={idx} className="my-7 border-border-hairline" />;
-                      }
-
-                      if (block.type === 'blockquote') {
-                        if (block.callout) {
-                          const meta = CALLOUT_META[block.callout];
-                          const Icon = meta.Icon;
-                          return (
-                            <div
-                              key={idx}
-                              className={cn(
-                                'my-5 rounded-xl border-l-4 border p-4',
-                                meta.borderCls,
-                              )}
-                            >
-                              <div className={cn('mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider', meta.badgeCls)}>
-                                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                <span>{block.title || meta.label}</span>
-                              </div>
-                              <div className="space-y-1.5 text-sm leading-7 text-text-secondary">
-                                {block.lines.map((line, li) => (
-                                  <p key={li}>
-                                    <InlineMarkdown
-                                      text={line}
-                                      currentLang={activeLang}
-                                      onNavigateDoc={navigateToDoc}
-                                      onJumpAnchor={scrollToHeading}
-                                    />
-                                  </p>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        }
-
-                        return (
-                          <blockquote
-                            key={idx}
-                            className="my-5 rounded-r-xl border-l-4 border-gold/60 bg-bg-elevated/60 px-4 py-3 text-sm leading-7 text-text-secondary"
-                          >
-                            {block.lines.map((line, li) => (
-                              <p key={li}>
-                                <InlineMarkdown
-                                  text={line}
-                                  currentLang={activeLang}
-                                  onNavigateDoc={navigateToDoc}
-                                  onJumpAnchor={scrollToHeading}
-                                />
-                              </p>
-                            ))}
-                          </blockquote>
-                        );
-                      }
-
-                      if (block.type === 'table') {
-                        return (
-                          <div
-                            key={idx}
-                            className="my-5 overflow-x-auto rounded-xl border border-border-hairline"
-                          >
-                            <table className="w-full border-collapse text-left text-xs sm:text-[13px]">
-                              <thead className="border-b border-border-hairline bg-bg-elevated text-text-primary">
-                                <tr>
-                                  {block.headers.map((header, hi) => (
-                                    <th
-                                      key={hi}
-                                      className={cn(
-                                        'px-3.5 py-2.5 font-semibold whitespace-nowrap',
-                                        block.alignments[hi] === 'center' && 'text-center',
-                                        block.alignments[hi] === 'right' && 'text-right',
-                                      )}
-                                    >
-                                      <InlineMarkdown
-                                        text={header}
-                                        currentLang={activeLang}
-                                        onNavigateDoc={navigateToDoc}
-                                        onJumpAnchor={scrollToHeading}
-                                      />
-                                    </th>
-                                  ))}
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-border-subtle bg-bg-surface">
-                                {block.rows.map((row, ri) => (
-                                  <tr key={ri} className="hover:bg-bg-elevated/45 transition-colors">
-                                    {block.headers.map((_, ci) => (
-                                      <td
-                                        key={ci}
-                                        className={cn(
-                                          'px-3.5 py-2.5 align-top leading-6 text-text-secondary',
-                                          block.alignments[ci] === 'center' && 'text-center',
-                                          block.alignments[ci] === 'right' && 'text-right',
-                                        )}
-                                      >
-                                        <InlineMarkdown
-                                          text={row[ci] ?? ''}
-                                          currentLang={activeLang}
-                                          onNavigateDoc={navigateToDoc}
-                                          onJumpAnchor={scrollToHeading}
-                                        />
-                                      </td>
-                                    ))}
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        );
-                      }
-
-                      if (block.type === 'list') {
-                        const ListTag = block.ordered ? 'ol' : 'ul';
-                        return (
-                          <ListTag
-                            key={idx}
-                            className={cn(
-                              'my-3.5 space-y-1.5 pl-5 text-sm leading-7 text-text-secondary',
-                              block.ordered ? 'list-decimal marker:font-mono marker:text-gold' : 'list-disc marker:text-gold',
-                            )}
-                          >
-                            {block.items.map((item, li) => (
-                              <li key={li} className={cn(item.checked !== undefined && 'list-none -ml-4 flex items-start gap-2')}>
-                                {item.checked !== undefined && (
-                                  <span
-                                    aria-label={item.checked ? 'Completed' : 'Pending'}
-                                    className={cn(
-                                      'mt-1.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px]',
-                                      item.checked
-                                        ? 'border-status-success bg-status-success-soft text-status-success'
-                                        : 'border-border-hairline bg-bg-elevated text-transparent',
-                                    )}
-                                  >
-                                    <Check className="h-3 w-3" />
-                                  </span>
-                                )}
-                                <span>
-                                  <InlineMarkdown
-                                    text={item.text}
-                                    currentLang={activeLang}
-                                    onNavigateDoc={navigateToDoc}
-                                    onJumpAnchor={scrollToHeading}
-                                  />
-                                </span>
-                              </li>
-                            ))}
-                          </ListTag>
-                        );
-                      }
-
-                      return (
-                        <p key={idx} className="my-3 text-sm leading-7 text-text-secondary">
-                          <InlineMarkdown
-                            text={block.text}
-                            currentLang={activeLang}
-                            onNavigateDoc={navigateToDoc}
-                            onJumpAnchor={scrollToHeading}
-                          />
-                        </p>
-                      );
-                    })}
-                  </div>
+                  <DocsArticleBody
+                    blocks={blocks}
+                    activeLang={activeLang}
+                    onNavigateDoc={navigateToDoc}
+                    onJumpAnchor={scrollToHeading}
+                    onCopySectionLink={copySectionLink}
+                    onCopyCode={handleCopyCode}
+                  />
                 )}
               </article>
 

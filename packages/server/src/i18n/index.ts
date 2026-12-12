@@ -38,8 +38,44 @@ export function resolveRequestLocale(c: Context): ServerLocale {
   return 'en';
 }
 
-function getNestedValue(obj: unknown, dottedKey: string): string | undefined {
-  let current: unknown = obj;
+interface FlatLeafRef {
+  obj: Record<string, unknown>;
+  prop: string;
+}
+
+const TEMPLATE_VAR_RE = /\{\{(\w+)\}\}/g;
+
+function buildLeafRefs(root: unknown): Map<string, FlatLeafRef> {
+  const map = new Map<string, FlatLeafRef>();
+  function visit(node: unknown, prefix: string) {
+    if (!node || typeof node !== 'object') return;
+    const rec = node as Record<string, unknown>;
+    for (const key of Object.keys(rec)) {
+      const val = rec[key];
+      const nextKey = prefix ? `${prefix}.${key}` : key;
+      if (val && typeof val === 'object') {
+        visit(val, nextKey);
+      } else {
+        map.set(nextKey, { obj: rec, prop: key });
+      }
+    }
+  }
+  visit(root, '');
+  return map;
+}
+
+const SERVER_LEAF_REFS: Record<ServerLocale, Map<string, FlatLeafRef>> = {
+  en: buildLeafRefs(SERVER_DICTIONARIES.en),
+  ta: buildLeafRefs(SERVER_DICTIONARIES.ta),
+};
+
+function getNestedValue(locale: ServerLocale, dottedKey: string): string | undefined {
+  const ref = SERVER_LEAF_REFS[locale]?.get(dottedKey);
+  if (ref) {
+    const val = ref.obj[ref.prop];
+    return typeof val === 'string' && val.trim().length > 0 ? val : undefined;
+  }
+  let current: unknown = SERVER_DICTIONARIES[locale];
   for (const part of dottedKey.split('.')) {
     if (!current || typeof current !== 'object') return undefined;
     current = (current as Record<string, unknown>)[part];
@@ -52,14 +88,14 @@ export function tServer(
   key: ServerTranslationKey,
   vars?: Record<string, string | number>,
 ): string {
-  const targetDict = SERVER_DICTIONARIES[locale] ?? SERVER_DICTIONARIES.en;
+  const resolvedLocale = SERVER_DICTIONARIES[locale] ? locale : 'en';
   const template =
-    getNestedValue(targetDict, key) ??
-    getNestedValue(SERVER_DICTIONARIES.en, key) ??
+    getNestedValue(resolvedLocale, key) ??
+    (resolvedLocale !== 'en' ? getNestedValue('en', key) : undefined) ??
     '';
 
   if (!vars) return template;
-  return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => {
+  return template.replace(TEMPLATE_VAR_RE, (_match, name: string) => {
     const val = vars[name];
     return val !== undefined ? String(val) : '';
   });

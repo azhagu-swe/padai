@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { Suspense, lazy, useMemo } from 'react';
 import { History, Sparkles, Terminal as TerminalIcon, X } from 'lucide-react';
-import { WebTerminal } from '@/components/WebTerminal';
 import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
 import type { Agent, Skill, Workspace } from '@/types/padai';
+
+const WebTerminal = lazy(() =>
+  import('@/components/WebTerminal').then((m) => ({ default: m.WebTerminal })),
+);
 
 interface InspectorPanelProps {
   workspaceId: string;
@@ -21,7 +24,7 @@ interface InspectorPanelProps {
   onOverrideModel: (payload: { agentId: string; provider: string; model: string }) => void;
 }
 
-export const InspectorPanel: React.FC<InspectorPanelProps> = ({
+export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(({
   workspaceId,
   workspace,
   inspectorTab,
@@ -37,6 +40,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onOverrideModel,
 }) => {
   const { t } = useTranslation();
+  const enabledSkillSet = useMemo(
+    () => new Set(workspace?.squadSkillIds || []),
+    [workspace?.squadSkillIds],
+  );
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-hairline bg-bg-surface px-3">
@@ -130,7 +137,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </h3>
             <div className="mt-2 space-y-1.5">
               {skills.map((skill) => {
-                const enabled = workspace?.squadSkillIds.includes(skill.id);
+                const enabled = enabledSkillSet.has(skill.id);
                 return (
                   <button
                     key={skill.id}
@@ -226,7 +233,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         </div>
       ) : (
         <div className="flex flex-1 flex-col justify-between p-2.5">
-          <WebTerminal workspaceId={workspaceId} />
+          <Suspense fallback={null}>
+            <WebTerminal workspaceId={workspaceId} />
+          </Suspense>
         </div>
       )}
 
@@ -236,4 +245,4 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       </footer>
     </div>
   );
-};
+});

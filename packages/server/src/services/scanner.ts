@@ -29,6 +29,13 @@ const IGNORE_DIRS = new Set([
   '.turbo',
 ]);
 
+const TEST_FILE_RE = /\.(test|spec)\.[jt]sx?$|_test\.py$|_test\.go$/;
+const FRONTEND_FILE_RE = /\.(tsx|jsx|css|scss|vue|svelte)$/;
+const FASTAPI_RE = /fastapi/i;
+const DJANGO_RE = /django/i;
+const FLASK_RE = /flask/i;
+const PYTEST_RE = /pytest/i;
+
 function safeReadJson(filePath: string): Record<string, unknown> | null {
   try {
     const raw = fs.readFileSync(filePath, 'utf8');
@@ -46,12 +53,40 @@ function safeReadText(filePath: string): string {
   }
 }
 
-function walkShallow(rootPath: string, maxDepth = 3, maxFiles = 600): { files: string[]; topDirs: string[] } {
-  const files: string[] = [];
+function hasDep(
+  deps: Record<string, unknown> | null,
+  devDeps: Record<string, unknown> | null,
+  name: string,
+): boolean {
+  return Boolean((deps && name in deps) || (devDeps && name in devDeps));
+}
+
+interface WalkSummary {
+  fileCount: number;
+  truncated: boolean;
+  fileSet: Set<string>;
+  topDirs: string[];
+  pkgFiles: string[];
+  workflowFiles: string[];
+  hasTests: boolean;
+  hasFrontend: boolean;
+}
+
+function walkShallow(rootPath: string, maxDepth = 3, maxFiles = 600): WalkSummary {
+  let fileCount = 0;
+  const fileSet = new Set<string>();
   const topDirs: string[] = [];
+  const pkgFiles: string[] = [];
+  const workflowFiles: string[] = [];
+  let hasTests = false;
+  let hasFrontend = false;
+  let truncated = false;
 
   function visit(dir: string, depth: number) {
-    if (files.length >= maxFiles || depth > maxDepth) return;
+    if (fileCount >= maxFiles || depth > maxDepth) {
+      if (fileCount >= maxFiles) truncated = true;
+      return;
+    }
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -59,7 +94,10 @@ function walkShallow(rootPath: string, maxDepth = 3, maxFiles = 600): { files: s
       return;
     }
     for (const entry of entries) {
-      if (files.length >= maxFiles) break;
+      if (fileCount >= maxFiles) {
+        truncated = true;
+        break;
+      }
       if (IGNORE_DIRS.has(entry.name)) continue;
       const full = path.join(dir, entry.name);
       const rel = path.relative(rootPath, full).replace(/\\/g, '/');
@@ -67,29 +105,46 @@ function walkShallow(rootPath: string, maxDepth = 3, maxFiles = 600): { files: s
         if (depth === 0) topDirs.push(entry.name);
         visit(full, depth + 1);
       } else {
-        files.push(rel);
+        fileCount++;
+        fileSet.add(rel);
+        if (entry.name === 'package.json') pkgFiles.push(rel);
+        if (
+          workflowFiles.length < 4 &&
+          rel.startsWith('.github/workflows/') &&
+          (entry.name.endsWith('.yml') || entry.name.endsWith('.yaml'))
+        ) {
+          workflowFiles.push(rel);
+        }
+        if (!hasTests && TEST_FILE_RE.test(rel)) hasTests = true;
+        if (!hasFrontend && FRONTEND_FILE_RE.test(rel)) hasFrontend = true;
       }
     }
   }
 
   visit(rootPath, 0);
-  return { files, topDirs };
+  return { fileCount, truncated, fileSet, topDirs, pkgFiles, workflowFiles, hasTests, hasFrontend };
 }
 
 export function scanRepository(rootPath: string): RepoScanResult {
   const resolved = path.resolve(rootPath);
-  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+  let rootIsDir = false;
+  try {
+    rootIsDir = fs.statSync(resolved).isDirectory();
+  } catch {
+    rootIsDir = false;
+  }
+  if (!rootIsDir) {
     throw new Error(`Directory does not exist: ${resolved}`);
   }
 
   const stack = new Set<string>();
   const detectedFiles: string[] = [];
   const hasGit = fs.existsSync(path.join(resolved, '.git'));
-  const { files, topDirs } = walkShallow(resolved);
-  const fileSet = new Set(files);
+  const walk = walkShallow(resolved);
+  const { fileSet, topDirs, pkgFiles, workflowFiles } = walk;
 
   const checkFile = (rel: string, label?: string) => {
-    if (fileSet.has(rel) || fs.existsSync(path.join(resolved, rel))) {
+    if (fileSet.has(rel) || (walk.truncated && fs.existsSync(path.join(resolved, rel)))) {
       detectedFiles.push(rel);
       if (label) stack.add(label);
       return true;
@@ -110,10 +165,9 @@ export function scanRepository(rootPath: string): RepoScanResult {
   }
 
   // Inspect package.json (root and workspaces)
-  const pkgFiles = files.filter((f) => path.basename(f) === 'package.json');
-  let hasFrontend = false;
+  let hasFrontend = walk.hasFrontend;
   let hasBackend = false;
-  let hasTests = false;
+  let hasTests = walk.hasTests;
   let hasInfra = false;
 
   for (const relPkg of pkgFiles) {
@@ -121,66 +175,73 @@ export function scanRepository(rootPath: string): RepoScanResult {
     const pkg = safeReadJson(path.join(resolved, relPkg));
     if (!pkg) continue;
     stack.add('Node.js');
-    const deps = {
-      ...(typeof pkg.dependencies === 'object' && pkg.dependencies ? (pkg.dependencies as Record<string, string>) : {}),
-      ...(typeof pkg.devDependencies === 'object' && pkg.devDependencies ? (pkg.devDependencies as Record<string, string>) : {}),
-    };
+    const deps =
+      typeof pkg.dependencies === 'object' && pkg.dependencies
+        ? (pkg.dependencies as Record<string, unknown>)
+        : null;
+    const devDeps =
+      typeof pkg.devDependencies === 'object' && pkg.devDependencies
+        ? (pkg.devDependencies as Record<string, unknown>)
+        : null;
 
-    if ('typescript' in deps) stack.add('TypeScript');
-    if ('react' in deps) {
+    if (hasDep(deps, devDeps, 'typescript')) stack.add('TypeScript');
+    if (hasDep(deps, devDeps, 'react')) {
       stack.add('React');
       hasFrontend = true;
     }
-    if ('next' in deps) {
+    if (hasDep(deps, devDeps, 'next')) {
       stack.add('Next.js');
       hasFrontend = true;
       hasBackend = true;
     }
-    if ('vue' in deps || 'svelte' in deps) {
-      stack.add('vue' in deps ? 'Vue' : 'Svelte');
+    const hasVue = hasDep(deps, devDeps, 'vue');
+    if (hasVue || hasDep(deps, devDeps, 'svelte')) {
+      stack.add(hasVue ? 'Vue' : 'Svelte');
       hasFrontend = true;
     }
-    if ('vite' in deps) {
+    if (hasDep(deps, devDeps, 'vite')) {
       stack.add('Vite');
       hasFrontend = true;
     }
-    if ('tailwindcss' in deps || '@tailwindcss/vite' in deps) {
+    if (hasDep(deps, devDeps, 'tailwindcss') || hasDep(deps, devDeps, '@tailwindcss/vite')) {
       stack.add('Tailwind CSS');
       hasFrontend = true;
     }
-    if ('hono' in deps) {
+    if (hasDep(deps, devDeps, 'hono')) {
       stack.add('Hono');
       hasBackend = true;
     }
-    if ('express' in deps || 'fastify' in deps || '@nestjs/core' in deps) {
-      stack.add('express' in deps ? 'Express' : 'fastify' in deps ? 'Fastify' : 'NestJS');
+    const hasExpress = hasDep(deps, devDeps, 'express');
+    const hasFastify = hasDep(deps, devDeps, 'fastify');
+    if (hasExpress || hasFastify || hasDep(deps, devDeps, '@nestjs/core')) {
+      stack.add(hasExpress ? 'Express' : hasFastify ? 'Fastify' : 'NestJS');
       hasBackend = true;
     }
-    if ('drizzle-orm' in deps) {
+    if (hasDep(deps, devDeps, 'drizzle-orm')) {
       stack.add('Drizzle ORM');
       hasBackend = true;
     }
-    if ('prisma' in deps || '@prisma/client' in deps) {
+    if (hasDep(deps, devDeps, 'prisma') || hasDep(deps, devDeps, '@prisma/client')) {
       stack.add('Prisma');
       hasBackend = true;
     }
-    if ('better-sqlite3' in deps || 'sqlite3' in deps) {
+    if (hasDep(deps, devDeps, 'better-sqlite3') || hasDep(deps, devDeps, 'sqlite3')) {
       stack.add('SQLite');
       hasBackend = true;
     }
-    if ('pg' in deps || 'postgres' in deps) {
+    if (hasDep(deps, devDeps, 'pg') || hasDep(deps, devDeps, 'postgres')) {
       stack.add('PostgreSQL');
       hasBackend = true;
     }
-    if ('vitest' in deps || 'jest' in deps || '@playwright/test' in deps) {
-      stack.add('vitest' in deps ? 'Vitest' : 'jest' in deps ? 'Jest' : 'Playwright');
+    const hasVitest = hasDep(deps, devDeps, 'vitest');
+    const hasJest = hasDep(deps, devDeps, 'jest');
+    if (hasVitest || hasJest || hasDep(deps, devDeps, '@playwright/test')) {
+      stack.add(hasVitest ? 'Vitest' : hasJest ? 'Jest' : 'Playwright');
       hasTests = true;
     }
   }
 
-  if (checkFile('tsconfig.json', 'TypeScript')) {
-    // already added
-  }
+  checkFile('tsconfig.json', 'TypeScript');
 
   // Python
   if (checkFile('pyproject.toml', 'Python') || checkFile('requirements.txt', 'Python')) {
@@ -189,10 +250,10 @@ export function scanRepository(rootPath: string): RepoScanResult {
       safeReadText(path.join(resolved, 'pyproject.toml')) +
       '\n' +
       safeReadText(path.join(resolved, 'requirements.txt'));
-    if (/fastapi/i.test(pyText)) stack.add('FastAPI');
-    if (/django/i.test(pyText)) stack.add('Django');
-    if (/flask/i.test(pyText)) stack.add('Flask');
-    if (/pytest/i.test(pyText)) {
+    if (FASTAPI_RE.test(pyText)) stack.add('FastAPI');
+    if (DJANGO_RE.test(pyText)) stack.add('Django');
+    if (FLASK_RE.test(pyText)) stack.add('Flask');
+    if (PYTEST_RE.test(pyText)) {
       stack.add('Pytest');
       hasTests = true;
     }
@@ -206,19 +267,10 @@ export function scanRepository(rootPath: string): RepoScanResult {
     hasInfra = true;
   }
 
-  const workflowFiles = files.filter((f) => f.startsWith('.github/workflows/') && (f.endsWith('.yml') || f.endsWith('.yaml')));
   if (workflowFiles.length > 0) {
     stack.add('GitHub Actions');
-    detectedFiles.push(...workflowFiles.slice(0, 4));
+    detectedFiles.push(...workflowFiles);
     hasInfra = true;
-  }
-
-  if (files.some((f) => /\.(test|spec)\.[jt]sx?$/.test(f) || /_test\.py$|_test\.go$/.test(f))) {
-    hasTests = true;
-  }
-
-  if (files.some((f) => /\.(tsx|jsx|css|scss|vue|svelte)$/.test(f))) {
-    hasFrontend = true;
   }
 
   // Recommend agents
@@ -249,7 +301,7 @@ export function scanRepository(rootPath: string): RepoScanResult {
     detectedFiles: Array.from(new Set(detectedFiles)).slice(0, 20),
     summary: {
       hasGit,
-      fileCount: files.length,
+      fileCount: walk.fileCount,
       topDirs: topDirs.slice(0, 12),
       packageManager,
     },

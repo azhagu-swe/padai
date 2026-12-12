@@ -23,8 +23,11 @@ import { useAppStore } from '@/store/useAppStore';
 
 export const QuickSwitcherModal: React.FC = () => {
   const { t, language, setLanguage } = useTranslation();
-  const { quickSwitcherOpen, setQuickSwitcherOpen, setSettingsOpen, setTheme, theme } =
-    useAppStore();
+  const quickSwitcherOpen = useAppStore((s) => s.quickSwitcherOpen);
+  const setQuickSwitcherOpen = useAppStore((s) => s.setQuickSwitcherOpen);
+  const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
+  const setTheme = useAppStore((s) => s.setTheme);
+  const theme = useAppStore((s) => s.theme);
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 

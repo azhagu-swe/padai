@@ -10,17 +10,26 @@ interface EncryptedPayload {
   data: string;
 }
 
+const masterKeyCache = new Map<string, Buffer>();
+
 function getMasterKey(): Buffer {
   const keyPath = path.join(getPadaiDir(), '.secret.key');
+  const cached = masterKeyCache.get(keyPath);
+  if (cached) return cached;
+
   if (fs.existsSync(keyPath)) {
     const hex = fs.readFileSync(keyPath, 'utf8').trim();
     const buf = Buffer.from(hex, 'hex');
     if (buf.length === 32) {
+      if (masterKeyCache.size >= 8) masterKeyCache.clear();
+      masterKeyCache.set(keyPath, buf);
       return buf;
     }
   }
   const fresh = crypto.randomBytes(32);
   fs.writeFileSync(keyPath, fresh.toString('hex'), { mode: 0o600 });
+  if (masterKeyCache.size >= 8) masterKeyCache.clear();
+  masterKeyCache.set(keyPath, fresh);
   return fresh;
 }
 

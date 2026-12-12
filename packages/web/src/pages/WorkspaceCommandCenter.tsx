@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
@@ -31,11 +31,357 @@ import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
-import type { ChatMessage } from '@/types/padai';
+import type { Agent, ChatMessage, DiffArtifact, PromptTemplate } from '@/types/padai';
 
 function formatTimeUtc(ts: number): string {
   return new Date(ts).toISOString().slice(11, 16) + ' UTC';
 }
+
+interface ChatMessageRowProps {
+  msg: ChatMessage;
+  highlighted: boolean;
+  onRegisterRef: (id: string, el: HTMLDivElement | null) => void;
+  onAcceptAllPending: (messageId: string, pending: DiffArtifact[]) => Promise<void>;
+  onDiffAction: (messageId: string, artifactId: string, action: 'accept' | 'reject') => Promise<void>;
+  onTerminalAction: (messageId: string, artifactId: string, action: 'run' | 'skip') => Promise<void>;
+}
+
+const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(({
+  msg,
+  highlighted,
+  onRegisterRef,
+  onAcceptAllPending,
+  onDiffAction,
+  onTerminalAction,
+}) => {
+  const { t } = useTranslation();
+
+  const artifactSummary = useMemo(() => {
+    let diffCount = 0;
+    let termCount = 0;
+    const pendingDiffs: DiffArtifact[] = [];
+    for (const a of msg.artifacts) {
+      if (a.kind === 'diff') {
+        diffCount++;
+        if (a.status === 'pending') pendingDiffs.push(a);
+      } else {
+        termCount++;
+      }
+    }
+    return { diffCount, termCount, pendingDiffs };
+  }, [msg.artifacts]);
+
+  const handleDiffAction = useCallback(
+    (artifactId: string, action: 'accept' | 'reject') =>
+      onDiffAction(msg.id, artifactId, action),
+    [msg.id, onDiffAction],
+  );
+
+  const handleTerminalAction = useCallback(
+    (artifactId: string, action: 'run' | 'skip') =>
+      onTerminalAction(msg.id, artifactId, action),
+    [msg.id, onTerminalAction],
+  );
+
+  if (msg.senderType === 'handoff') {
+    return (
+      <div className="flex items-center gap-3 py-1">
+        <div className="h-px flex-1 bg-border-hairline" />
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-border-hairline bg-bg-surface px-3 py-1 font-mono text-[11px] text-gold">
+          <ArrowLeftRight className="h-3 w-3" />
+          <span>{msg.content}</span>
+        </span>
+        <div className="h-px flex-1 bg-border-hairline" />
+      </div>
+    );
+  }
+
+  if (msg.senderType === 'user') {
+    return (
+      <div className="flex items-start justify-end gap-3">
+        <div className="flex max-w-2xl flex-col gap-1 rounded-lg border border-gold/40 bg-gold-soft px-4 py-3">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-[11px] font-semibold text-gold">You • me</span>
+            <span className="font-mono text-[11px] text-text-muted tabular-nums">
+              {formatTimeUtc(msg.createdAt)}
+            </span>
+          </div>
+          <div className="whitespace-pre-wrap text-sm text-text-primary">
+            {msg.content}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const { diffCount, termCount, pendingDiffs } = artifactSummary;
+
+  return (
+    <div
+      ref={(el) => onRegisterRef(msg.id, el)}
+      className={cn(
+        'flex items-start gap-3 rounded-lg transition-all',
+        highlighted && 'ring-2 ring-gold/60 bg-gold-soft/15 p-2',
+      )}
+    >
+      <div
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-slate-950 ring-2 ring-emerald-400"
+        style={{ backgroundColor: msg.agentColor || '#F59E0B' }}
+      >
+        {(msg.agentName || 'AI').slice(0, 2).toUpperCase()}
+      </div>
+
+      <div className="flex max-w-3xl flex-1 flex-col gap-2.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-text-primary">
+            {msg.agentName || 'System'}
+          </span>
+          {msg.tokenUsage?.model && (
+            <span className="rounded border border-border-hairline bg-bg-surface px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+              {msg.tokenUsage.model}
+            </span>
+          )}
+          <span className="font-mono text-[11px] text-text-muted tabular-nums">
+            {formatTimeUtc(msg.createdAt)}
+          </span>
+        </div>
+
+        {msg.artifacts.length > 0 && (
+          <details className="overflow-hidden rounded-md border border-border-hairline bg-bg-surface">
+            <summary className="flex cursor-pointer items-center justify-between px-3.5 py-2 text-xs hover:bg-bg-interactive">
+              <span className="flex items-center gap-2 font-medium text-text-primary">
+                <CheckCircle2 className="h-3.5 w-3.5 text-status-success" />
+                <span>
+                  Agent Reasoning &amp; Tool Steps ({msg.artifacts.length} proposal
+                  {msg.artifacts.length > 1 ? 's' : ''})
+                </span>
+              </span>
+              <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
+            </summary>
+            <div className="flex flex-col gap-1 border-t border-border-subtle bg-bg-terminal px-3.5 py-2 font-mono text-[11px] text-slate-300 tabular-nums">
+              {msg.artifacts.map((a, idx) => (
+                <div key={a.id} className="flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    {idx + 1}.{' '}
+                    {a.kind === 'diff'
+                      ? `propose_file_edit("${a.filePath}")`
+                      : `propose_terminal_command("${a.command}")`}
+                  </span>
+                  <span className="shrink-0 text-status-success">{a.status}</span>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+
+        {pendingDiffs.length > 1 && (
+          <div className="flex items-center justify-between rounded-lg border border-gold/40 bg-gold-soft px-3 py-2 text-xs">
+            <span className="font-medium text-text-primary">
+              {t('dashboard.pendingEditsBanner', { count: pendingDiffs.length })}
+            </span>
+            <button
+              type="button"
+              onClick={() => void onAcceptAllPending(msg.id, pendingDiffs)}
+              className="inline-flex items-center gap-1.5 rounded-md bg-gold px-2.5 py-1 text-[11px] font-semibold text-on-gold hover:bg-gold-hover"
+            >
+              <CheckCheck className="h-3.5 w-3.5" />
+              <span>{t('dashboard.acceptAllPending')}</span>
+            </button>
+          </div>
+        )}
+
+        <div className="rounded-lg border border-border-hairline bg-bg-surface px-4 py-3">
+          <div className="whitespace-pre-wrap text-sm leading-relaxed text-text-secondary">
+            {msg.content}
+          </div>
+
+          {(msg.tokenUsage || msg.artifacts.length > 0) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2.5 font-mono text-[11px] tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded bg-status-success-soft px-2 py-0.5 text-status-success">
+                <CheckCircle2 className="h-3 w-3" />
+                <span>Diffs: {diffCount}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 rounded bg-gold-soft px-2 py-0.5 text-gold">
+                <TerminalIcon className="h-3 w-3" />
+                <span>Commands: {termCount}</span>
+              </span>
+              {msg.tokenUsage?.totalTokens ? (
+                <span className="inline-flex items-center gap-1 rounded border border-border-hairline bg-bg-canvas px-2 py-0.5 text-text-secondary">
+                  <span>Tokens: {msg.tokenUsage.totalTokens.toLocaleString()}</span>
+                </span>
+              ) : null}
+            </div>
+          )}
+        </div>
+
+        {msg.artifacts.map((art) =>
+          art.kind === 'diff' ? (
+            <DiffCard key={art.id} artifact={art} onAction={handleDiffAction} />
+          ) : (
+            <TerminalCard key={art.id} artifact={art} onAction={handleTerminalAction} />
+          ),
+        )}
+      </div>
+    </div>
+  );
+});
+
+interface ChatComposerProps {
+  channel: string;
+  activeAgentName?: string;
+  squadAgents: Agent[];
+  prompts: PromptTemplate[];
+  composerCompact: boolean;
+  isSending: boolean;
+  starterDraft: { text: string; seq: number } | null;
+  onSend: (text: string) => Promise<void>;
+}
+
+const ChatComposer: React.FC<ChatComposerProps> = React.memo(({
+  channel,
+  activeAgentName,
+  squadAgents,
+  prompts,
+  composerCompact,
+  isSending,
+  starterDraft,
+  onSend,
+}) => {
+  const { t } = useTranslation();
+  const [prompt, setPrompt] = useState('');
+  const [promptPickerOpen, setPromptPickerOpen] = useState(false);
+
+  useEffect(() => {
+    if (starterDraft) {
+      setPrompt(starterDraft.text);
+    }
+  }, [starterDraft]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = prompt.trim();
+    if (!trimmed || isSending) return;
+    setPromptPickerOpen(false);
+    try {
+      await onSend(trimmed);
+      setPrompt('');
+    } catch {
+      // Error toast handled by caller mutation
+    }
+  };
+
+  return (
+    <form
+      onSubmit={(e) => void handleSubmit(e)}
+      className="relative sticky bottom-0 border-t border-border-hairline bg-bg-surface/85 px-3 sm:px-6 py-3 backdrop-blur-md"
+    >
+      {promptPickerOpen && (
+        <div className="mx-auto mb-2 max-w-4xl overflow-hidden rounded-lg border border-border-hairline bg-bg-surface shadow-2xl">
+          <div className="flex items-center justify-between border-b border-border-subtle px-3 py-2 text-xs">
+            <span className="font-semibold text-text-primary">
+              {t('dashboard.promptsPickerTitle')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPromptPickerOpen(false)}
+              className="text-text-muted hover:text-text-primary"
+            >
+              {t('common.close')}
+            </button>
+          </div>
+          <div className="max-h-52 divide-y divide-border-subtle overflow-y-auto">
+            {prompts.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setPrompt(p.content);
+                  setPromptPickerOpen(false);
+                }}
+                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-bg-interactive"
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-medium text-text-primary">{p.title}</div>
+                  <div className="truncate text-[11px] text-text-muted">{p.description}</div>
+                </div>
+                <span className="shrink-0 rounded border border-border-hairline bg-bg-canvas px-2 py-0.5 font-mono text-[10px] text-gold">
+                  {p.category}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="mx-auto flex max-w-4xl flex-col gap-2 rounded-xl border border-border-hairline bg-bg-elevated/90 p-2.5 focus-within:border-gold/60 focus-within:ring-1 focus-within:ring-gold/30 transition-all">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {channel === 'squad-group' &&
+              squadAgents.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setPrompt((p) => (p ? `${p} @${a.name} ` : `@${a.name} `))}
+                  className="rounded-md border border-border-hairline bg-bg-surface px-2 py-0.5 font-mono text-[11px] text-text-secondary hover:border-gold hover:text-gold"
+                >
+                  @{a.name}
+                </button>
+              ))}
+
+            <button
+              type="button"
+              onClick={() => setPromptPickerOpen((v) => !v)}
+              aria-expanded={promptPickerOpen}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors',
+                promptPickerOpen
+                  ? 'border-gold bg-gold-soft text-gold'
+                  : 'border-border-hairline bg-bg-surface text-text-secondary hover:border-gold hover:text-gold',
+              )}
+            >
+              <MessageSquareText className="h-3 w-3" />
+              <span>{t('dashboard.promptsButton')}</span>
+            </button>
+          </div>
+
+          <span className="hidden sm:inline font-mono text-[10px] text-text-muted">
+            {t('dashboard.composerHint')}
+          </span>
+        </div>
+
+        <div className="flex items-end gap-2">
+          <textarea
+            rows={composerCompact ? 1 : 2}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void handleSubmit(e);
+              }
+            }}
+            placeholder={
+              channel === 'squad-group'
+                ? t('dashboard.composerPlaceholderGroup')
+                : t('dashboard.composerPlaceholderDirect', {
+                    name: activeAgentName || 'agent',
+                  })
+            }
+            className="min-h-[38px] flex-1 resize-none bg-transparent px-1.5 py-1 text-sm leading-relaxed text-text-primary placeholder:text-text-muted focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!prompt.trim() || isSending}
+            aria-label={t('dashboard.sendMessage')}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold text-on-gold hover:bg-gold-hover disabled:opacity-50"
+          >
+            <ArrowUp className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+});
 
 export const WorkspaceCommandCenter: React.FC = () => {
   const { id: workspaceId = '' } = useParams<{ id: string }>();
@@ -43,19 +389,15 @@ export const WorkspaceCommandCenter: React.FC = () => {
   const qc = useQueryClient();
   const { pushToast } = useToast();
   const { t } = useTranslation();
-  const {
-    agentStatuses,
-    setAgentStatus,
-    workspaceSidebarCollapsed,
-    toggleWorkspaceSidebar,
-    setWorkspaceSidebarCollapsed,
-    composerCompact,
-    setSettingsOpen,
-  } = useAppStore();
+  const setAgentStatus = useAppStore((s) => s.setAgentStatus);
+  const workspaceSidebarCollapsed = useAppStore((s) => s.workspaceSidebarCollapsed);
+  const toggleWorkspaceSidebar = useAppStore((s) => s.toggleWorkspaceSidebar);
+  const setWorkspaceSidebarCollapsed = useAppStore((s) => s.setWorkspaceSidebarCollapsed);
+  const composerCompact = useAppStore((s) => s.composerCompact);
+  const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
 
   const [channel, setChannel] = useState<string>('squad-group');
-  const [prompt, setPrompt] = useState('');
-  const [promptPickerOpen, setPromptPickerOpen] = useState(false);
+  const [starterDraft, setStarterDraft] = useState<{ text: string; seq: number } | null>(null);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<'inspector' | 'terminal'>('inspector');
@@ -72,6 +414,15 @@ export const WorkspaceCommandCenter: React.FC = () => {
 
   const feedEndRef = useRef<HTMLDivElement>(null);
   const turnRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const channelRef = useRef(channel);
+  channelRef.current = channel;
+  const chunkBufferRef = useRef<{
+    agentId: string;
+    agentName: string;
+    agentColor: string;
+    text: string;
+  } | null>(null);
+  const rafIdRef = useRef<number | null>(null);
 
   const {
     data: wsData,
@@ -118,6 +469,19 @@ export const WorkspaceCommandCenter: React.FC = () => {
       `${proto}//${window.location.host}/ws?workspaceId=${encodeURIComponent(workspaceId)}`,
     );
 
+    const flushBufferedChunk = () => {
+      rafIdRef.current = null;
+      const buffered = chunkBufferRef.current;
+      if (!buffered) return;
+      chunkBufferRef.current = null;
+      setStreamingDraft((prev) => ({
+        agentId: buffered.agentId,
+        agentName: buffered.agentName,
+        agentColor: buffered.agentColor,
+        text: (prev && prev.agentId === buffered.agentId ? prev.text : '') + buffered.text,
+      }));
+    };
+
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(String(ev.data)) as {
@@ -134,16 +498,43 @@ export const WorkspaceCommandCenter: React.FC = () => {
 
         if (msg.type === 'agent:status' && msg.agentId && msg.status) {
           setAgentStatus(msg.agentId, msg.status);
-        } else if (msg.type === 'chat:chunk' && msg.channel === channel && msg.delta) {
-          setStreamingDraft((prev) => ({
-            agentId: msg.agentId || '',
-            agentName: msg.agentName || 'Agent',
-            agentColor: msg.agentColor || '#F59E0B',
-            text: (prev && prev.agentId === msg.agentId ? prev.text : '') + msg.delta,
-          }));
-        } else if (msg.type === 'chat:message' && msg.channel === channel) {
-          setStreamingDraft(null);
-          void qc.invalidateQueries({ queryKey: ['workspace-messages', workspaceId, channel] });
+        } else if (msg.type === 'chat:chunk' && msg.channel === channelRef.current && msg.delta) {
+          const agentId = msg.agentId || '';
+          const agentName = msg.agentName || 'Agent';
+          const agentColor = msg.agentColor || '#F59E0B';
+          const prevBuf = chunkBufferRef.current;
+          chunkBufferRef.current = {
+            agentId,
+            agentName,
+            agentColor,
+            text: (prevBuf && prevBuf.agentId === agentId ? prevBuf.text : '') + msg.delta,
+          };
+          if (rafIdRef.current === null) {
+            rafIdRef.current = requestAnimationFrame(flushBufferedChunk);
+          }
+        } else if (msg.type === 'chat:message' && msg.channel) {
+          if (msg.channel === channelRef.current) {
+            if (rafIdRef.current !== null) {
+              cancelAnimationFrame(rafIdRef.current);
+              rafIdRef.current = null;
+            }
+            chunkBufferRef.current = null;
+            setStreamingDraft(null);
+          }
+          const queryKey = ['workspace-messages', workspaceId, msg.channel] as const;
+          if (msg.message) {
+            const incoming = msg.message;
+            const existing = qc.getQueryData<{ messages: ChatMessage[] }>(queryKey);
+            if (existing) {
+              if (!existing.messages.some((m) => m.id === incoming.id)) {
+                qc.setQueryData(queryKey, { messages: [...existing.messages, incoming] });
+              }
+            } else {
+              void qc.invalidateQueries({ queryKey });
+            }
+          } else {
+            void qc.invalidateQueries({ queryKey });
+          }
         } else if (msg.type === 'fs:changed') {
           void qc.invalidateQueries({ queryKey: ['workspace-files', workspaceId] });
         }
@@ -152,21 +543,27 @@ export const WorkspaceCommandCenter: React.FC = () => {
       }
     };
 
-    return () => ws.close();
-  }, [workspaceId, channel, qc, setAgentStatus]);
+    return () => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      chunkBufferRef.current = null;
+      ws.close();
+    };
+  }, [workspaceId, qc, setAgentStatus]);
 
   useEffect(() => {
     if (turnIndex === null) {
-      feedEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      feedEndRef.current?.scrollIntoView({ behavior: streamingDraft ? 'auto' : 'smooth' });
     }
-  }, [messagesData?.messages?.length, streamingDraft?.text, turnIndex]);
+  }, [messagesData?.messages?.length, streamingDraft, turnIndex]);
 
   const sendMutation = useMutation({
-    mutationFn: (text: string) => api.sendChat(workspaceId, channel, text),
+    mutationFn: (text: string) => api.sendChat(workspaceId, channelRef.current, text),
     onSuccess: () => {
-      setPrompt('');
       setTurnIndex(null);
-      void qc.invalidateQueries({ queryKey: ['workspace-messages', workspaceId, channel] });
+      void qc.invalidateQueries({ queryKey: ['workspace-messages', workspaceId, channelRef.current] });
     },
     onError: (err: Error) => pushToast(err.message, 'error'),
   });
@@ -223,7 +620,8 @@ export const WorkspaceCommandCenter: React.FC = () => {
   const squadAgents = useMemo(() => {
     const all = agentsData?.agents || [];
     if (!ws?.squadAgentIds?.length) return all;
-    return all.filter((a) => ws.squadAgentIds.includes(a.id));
+    const squadSet = new Set(ws.squadAgentIds);
+    return all.filter((a) => squadSet.has(a.id));
   }, [agentsData?.agents, ws?.squadAgentIds]);
 
   const agentTurns = useMemo(
@@ -236,15 +634,18 @@ export const WorkspaceCommandCenter: React.FC = () => {
       ? turnIndex
       : Math.max(0, agentTurns.length - 1);
 
-  const handleSelectTurn = (idx: number) => {
-    setTurnIndex(idx);
-    const target = agentTurns[idx];
-    if (target) {
-      setHighlightedTurnId(target.id);
-      turnRefs.current[target.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setTimeout(() => setHighlightedTurnId((curr) => (curr === target.id ? null : curr)), 1800);
-    }
-  };
+  const handleSelectTurn = useCallback(
+    (idx: number) => {
+      setTurnIndex(idx);
+      const target = agentTurns[idx];
+      if (target) {
+        setHighlightedTurnId(target.id);
+        turnRefs.current[target.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => setHighlightedTurnId((curr) => (curr === target.id ? null : curr)), 1800);
+      }
+    },
+    [agentTurns],
+  );
 
   const tokenTotals = useMemo(() => {
     let total = 0;
@@ -254,35 +655,90 @@ export const WorkspaceCommandCenter: React.FC = () => {
     return total;
   }, [messagesData?.messages]);
 
-  const activeAgentObj = squadAgents.find((a) => a.id === channel);
+  const activeAgentObj = useMemo(
+    () => squadAgents.find((a) => a.id === channel),
+    [squadAgents, channel],
+  );
 
-  const openFilePreview = async (filePath: string) => {
-    try {
-      const res = await api.readFile(workspaceId, filePath);
-      setPreviewFile(res);
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Unable to open file', 'error');
-    }
-  };
+  const openFilePreview = useCallback(
+    async (filePath: string) => {
+      try {
+        const res = await api.readFile(workspaceId, filePath);
+        setPreviewFile(res);
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Unable to open file', 'error');
+      }
+    },
+    [workspaceId, pushToast],
+  );
 
-  const handleSend = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!prompt.trim() || sendMutation.isPending) return;
-    setPromptPickerOpen(false);
-    sendMutation.mutate(prompt.trim());
-  };
+  const registerTurnRef = useCallback((id: string, el: HTMLDivElement | null) => {
+    turnRefs.current[id] = el;
+  }, []);
 
-  if (wsError) {
-    return (
-      <div className="mx-auto max-w-2xl p-6">
-        <QueryErrorState
-          title="Unable to load workspace"
-          error={wsErrorObj}
-          onRetry={() => refetchWs()}
-        />
-      </div>
-    );
-  }
+  const handleDiffAction = useCallback(
+    async (messageId: string, artifactId: string, action: 'accept' | 'reject') => {
+      try {
+        await api.actOnDiff(workspaceId, messageId, artifactId, action);
+        pushToast(
+          action === 'accept' ? 'Patch written to disk' : 'Patch rejected',
+          action === 'accept' ? 'success' : 'info',
+        );
+        void qc.invalidateQueries({
+          queryKey: ['workspace-messages', workspaceId, channelRef.current],
+        });
+        void qc.invalidateQueries({
+          queryKey: ['workspace-files', workspaceId],
+        });
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Diff action failed', 'error');
+      }
+    },
+    [workspaceId, qc, pushToast],
+  );
+
+  const handleAcceptAllPending = useCallback(
+    async (messageId: string, pending: DiffArtifact[]) => {
+      try {
+        for (const art of pending) {
+          await api.actOnDiff(workspaceId, messageId, art.id, 'accept');
+        }
+        pushToast(t('dashboard.patchWritten'), 'success');
+        void qc.invalidateQueries({
+          queryKey: ['workspace-messages', workspaceId, channelRef.current],
+        });
+        void qc.invalidateQueries({ queryKey: ['workspace-files', workspaceId] });
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : t('errors.diffActionFailed'), 'error');
+      }
+    },
+    [workspaceId, qc, pushToast, t],
+  );
+
+  const handleTerminalAction = useCallback(
+    async (messageId: string, artifactId: string, action: 'run' | 'skip') => {
+      try {
+        await api.actOnTerminal(workspaceId, messageId, artifactId, action);
+        pushToast(
+          action === 'run' ? 'Command executed' : 'Command skipped',
+          action === 'run' ? 'success' : 'info',
+        );
+        void qc.invalidateQueries({
+          queryKey: ['workspace-messages', workspaceId, channelRef.current],
+        });
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Command execution failed', 'error');
+      }
+    },
+    [workspaceId, qc, pushToast],
+  );
+
+  const handleSendText = useCallback(
+    async (text: string) => {
+      await sendMutation.mutateAsync(text);
+    },
+    [sendMutation],
+  );
 
   const rescanMutation = useMutation({
     mutationFn: () => api.rescanWorkspace(workspaceId),
@@ -304,6 +760,44 @@ export const WorkspaceCommandCenter: React.FC = () => {
     },
     onError: (err: Error) => pushToast(err.message, 'error'),
   });
+
+  const handleExpandSidebar = useCallback(
+    () => setWorkspaceSidebarCollapsed(false),
+    [setWorkspaceSidebarCollapsed],
+  );
+  const handleOpenSetup = useCallback(
+    () => navigate(`/workspace/${workspaceId}/setup`),
+    [navigate, workspaceId],
+  );
+  const handleCloseInspector = useCallback(() => setRightOpen(false), []);
+  const handleToggleSkill = useCallback(
+    (skillId: string) => toggleSkillMutation.mutate(skillId),
+    [toggleSkillMutation],
+  );
+  const handleOverrideModel = useCallback(
+    (payload: { agentId: string; provider: string; model: string }) =>
+      overrideModelMutation.mutate(payload),
+    [overrideModelMutation],
+  );
+
+  const handleSelectChannel = useCallback((nextChannel: string) => {
+    setChannel(nextChannel);
+    setTurnIndex(null);
+    setStreamingDraft(null);
+    setMobileLeftOpen(false);
+  }, []);
+
+  if (wsError) {
+    return (
+      <div className="mx-auto max-w-2xl p-6">
+        <QueryErrorState
+          title="Unable to load workspace"
+          error={wsErrorObj}
+          onRetry={() => refetchWs()}
+        />
+      </div>
+    );
+  }
 
   const handleExportMarkdown = () => {
     const msgs = messagesData?.messages ?? [];
@@ -329,12 +823,6 @@ export const WorkspaceCommandCenter: React.FC = () => {
     pushToast(t('dashboard.exportedMarkdown'), 'success');
   };
 
-  const handleSelectChannel = (nextChannel: string) => {
-    setChannel(nextChannel);
-    setTurnIndex(null);
-    setMobileLeftOpen(false);
-  };
-
   return (
     <div className="relative flex h-full w-full overflow-hidden">
       {/* Desktop Collapsible Inner Workspace Pane (252px <-> 54px with docked half-pill) */}
@@ -347,14 +835,13 @@ export const WorkspaceCommandCenter: React.FC = () => {
         <WorkspaceSidebarPane
           collapsed={workspaceSidebarCollapsed}
           onToggleCollapse={toggleWorkspaceSidebar}
-          onExpand={() => setWorkspaceSidebarCollapsed(false)}
+          onExpand={handleExpandSidebar}
           channel={channel}
           onSelectChannel={handleSelectChannel}
           squadAgents={squadAgents}
-          agentStatuses={agentStatuses}
           filesTree={filesData?.tree || []}
           onSelectFile={openFilePreview}
-          onOpenSetup={() => navigate(`/workspace/${workspaceId}/setup`)}
+          onOpenSetup={handleOpenSetup}
         />
       </aside>
 
@@ -370,7 +857,6 @@ export const WorkspaceCommandCenter: React.FC = () => {
               channel={channel}
               onSelectChannel={handleSelectChannel}
               squadAgents={squadAgents}
-              agentStatuses={agentStatuses}
               filesTree={filesData?.tree || []}
               onSelectFile={openFilePreview}
               onOpenSetup={() => {
@@ -441,9 +927,7 @@ export const WorkspaceCommandCenter: React.FC = () => {
               title={t('dashboard.channelTokenUsage')}
             >
               {t('dashboard.tokensCount', {
-                count: (messagesData?.messages ?? [])
-                  .reduce((sum, m) => sum + (m.tokenUsage?.totalTokens ?? 0), 0)
-                  .toLocaleString(),
+                count: tokenTotals.toLocaleString(),
               })}
             </span>
 
@@ -543,7 +1027,7 @@ export const WorkspaceCommandCenter: React.FC = () => {
                   <button
                     key={starter}
                     type="button"
-                    onClick={() => setPrompt(starter)}
+                    onClick={() => setStarterDraft((prev) => ({ text: starter, seq: (prev?.seq ?? 0) + 1 }))}
                     className="rounded-full border border-border-hairline bg-bg-elevated px-3 py-1.5 text-[11px] font-medium text-text-secondary hover:border-gold/50 hover:text-gold transition-colors"
                   >
                     {starter}
@@ -553,219 +1037,17 @@ export const WorkspaceCommandCenter: React.FC = () => {
             </div>
           )}
 
-          {(messagesData?.messages || []).map((msg) => {
-            if (msg.senderType === 'handoff') {
-              return (
-                <div key={msg.id} className="flex items-center gap-3 py-1">
-                  <div className="h-px flex-1 bg-border-hairline" />
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border-hairline bg-bg-surface px-3 py-1 font-mono text-[11px] text-gold">
-                    <ArrowLeftRight className="h-3 w-3" />
-                    <span>{msg.content}</span>
-                  </span>
-                  <div className="h-px flex-1 bg-border-hairline" />
-                </div>
-              );
-            }
-
-            if (msg.senderType === 'user') {
-              return (
-                <div key={msg.id} className="flex items-start justify-end gap-3">
-                  <div className="flex max-w-2xl flex-col gap-1 rounded-lg border border-gold/40 bg-gold-soft px-4 py-3">
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-[11px] font-semibold text-gold">You • me</span>
-                      <span className="font-mono text-[11px] text-text-muted tabular-nums">
-                        {formatTimeUtc(msg.createdAt)}
-                      </span>
-                    </div>
-                    <div className="whitespace-pre-wrap text-sm text-text-primary">
-                      {msg.content}
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-
-            const diffCount = msg.artifacts.filter((a) => a.kind === 'diff').length;
-            const termCount = msg.artifacts.filter((a) => a.kind === 'terminal').length;
-
-            return (
-              <div
-                key={msg.id}
-                ref={(el) => {
-                  turnRefs.current[msg.id] = el;
-                }}
-                className={cn(
-                  'flex items-start gap-3 rounded-lg transition-all',
-                  highlightedTurnId === msg.id && 'ring-2 ring-gold/60 bg-gold-soft/15 p-2',
-                )}
-              >
-                <div
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-slate-950 ring-2 ring-emerald-400"
-                  style={{ backgroundColor: msg.agentColor || '#F59E0B' }}
-                >
-                  {(msg.agentName || 'AI').slice(0, 2).toUpperCase()}
-                </div>
-
-                <div className="flex max-w-3xl flex-1 flex-col gap-2.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-text-primary">
-                      {msg.agentName || 'System'}
-                    </span>
-                    {msg.tokenUsage?.model && (
-                      <span className="rounded border border-border-hairline bg-bg-surface px-2 py-0.5 font-mono text-[11px] text-text-secondary">
-                        {msg.tokenUsage.model}
-                      </span>
-                    )}
-                    <span className="font-mono text-[11px] text-text-muted tabular-nums">
-                      {formatTimeUtc(msg.createdAt)}
-                    </span>
-                  </div>
-
-                  {msg.artifacts.length > 0 && (
-                    <details className="overflow-hidden rounded-md border border-border-hairline bg-bg-surface">
-                      <summary className="flex cursor-pointer items-center justify-between px-3.5 py-2 text-xs hover:bg-bg-interactive">
-                        <span className="flex items-center gap-2 font-medium text-text-primary">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-status-success" />
-                          <span>
-                            Agent Reasoning &amp; Tool Steps ({msg.artifacts.length} proposal
-                            {msg.artifacts.length > 1 ? 's' : ''})
-                          </span>
-                        </span>
-                        <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
-                      </summary>
-                      <div className="flex flex-col gap-1 border-t border-border-subtle bg-bg-terminal px-3.5 py-2 font-mono text-[11px] text-slate-300 tabular-nums">
-                        {msg.artifacts.map((a, idx) => (
-                          <div key={a.id} className="flex items-center justify-between gap-2">
-                            <span className="truncate">
-                              {idx + 1}.{' '}
-                              {a.kind === 'diff'
-                                ? `propose_file_edit("${a.filePath}")`
-                                : `propose_terminal_command("${a.command}")`}
-                            </span>
-                            <span className="shrink-0 text-status-success">{a.status}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </details>
-                  )}
-
-                  {msg.artifacts.filter((a) => a.kind === 'diff' && a.status === 'pending').length > 1 && (
-                    <div className="flex items-center justify-between rounded-lg border border-gold/40 bg-gold-soft px-3 py-2 text-xs">
-                      <span className="font-medium text-text-primary">
-                        {t('dashboard.pendingEditsBanner', {
-                          count: msg.artifacts.filter(
-                            (a) => a.kind === 'diff' && a.status === 'pending',
-                          ).length,
-                        })}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const pending = msg.artifacts.filter(
-                            (a) => a.kind === 'diff' && a.status === 'pending',
-                          );
-                          try {
-                            for (const art of pending) {
-                              await api.actOnDiff(workspaceId, msg.id, art.id, 'accept');
-                            }
-                            pushToast(t('dashboard.patchWritten'), 'success');
-                            void qc.invalidateQueries({
-                              queryKey: ['workspace-messages', workspaceId, channel],
-                            });
-                            void qc.invalidateQueries({ queryKey: ['workspace-files', workspaceId] });
-                          } catch (err) {
-                            pushToast(
-                              err instanceof Error ? err.message : t('errors.diffActionFailed'),
-                              'error',
-                            );
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-gold px-2.5 py-1 text-[11px] font-semibold text-on-gold hover:bg-gold-hover"
-                      >
-                        <CheckCheck className="h-3.5 w-3.5" />
-                        <span>{t('dashboard.acceptAllPending')}</span>
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="rounded-lg border border-border-hairline bg-bg-surface px-4 py-3">
-                    <div className="whitespace-pre-wrap text-sm leading-relaxed text-text-secondary">
-                      {msg.content}
-                    </div>
-
-                    {(msg.tokenUsage || msg.artifacts.length > 0) && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2.5 font-mono text-[11px] tabular-nums">
-                        <span className="inline-flex items-center gap-1 rounded bg-status-success-soft px-2 py-0.5 text-status-success">
-                          <CheckCircle2 className="h-3 w-3" />
-                          <span>Diffs: {diffCount}</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded bg-gold-soft px-2 py-0.5 text-gold">
-                          <TerminalIcon className="h-3 w-3" />
-                          <span>Commands: {termCount}</span>
-                        </span>
-                        {msg.tokenUsage?.totalTokens ? (
-                          <span className="inline-flex items-center gap-1 rounded border border-border-hairline bg-bg-canvas px-2 py-0.5 text-text-secondary">
-                            <span>Tokens: {msg.tokenUsage.totalTokens.toLocaleString()}</span>
-                          </span>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
-
-                  {msg.artifacts.map((art) =>
-                    art.kind === 'diff' ? (
-                      <DiffCard
-                        key={art.id}
-                        artifact={art}
-                        onAction={async (artifactId, action) => {
-                          try {
-                            await api.actOnDiff(workspaceId, msg.id, artifactId, action);
-                            pushToast(
-                              action === 'accept' ? 'Patch written to disk' : 'Patch rejected',
-                              action === 'accept' ? 'success' : 'info',
-                            );
-                            void qc.invalidateQueries({
-                              queryKey: ['workspace-messages', workspaceId, channel],
-                            });
-                            void qc.invalidateQueries({
-                              queryKey: ['workspace-files', workspaceId],
-                            });
-                          } catch (err) {
-                            pushToast(
-                              err instanceof Error ? err.message : 'Diff action failed',
-                              'error',
-                            );
-                          }
-                        }}
-                      />
-                    ) : (
-                      <TerminalCard
-                        key={art.id}
-                        artifact={art}
-                        onAction={async (artifactId, action) => {
-                          try {
-                            await api.actOnTerminal(workspaceId, msg.id, artifactId, action);
-                            pushToast(
-                              action === 'run' ? 'Command executed' : 'Command skipped',
-                              action === 'run' ? 'success' : 'info',
-                            );
-                            void qc.invalidateQueries({
-                              queryKey: ['workspace-messages', workspaceId, channel],
-                            });
-                          } catch (err) {
-                            pushToast(
-                              err instanceof Error ? err.message : 'Command execution failed',
-                              'error',
-                            );
-                          }
-                        }}
-                      />
-                    ),
-                  )}
-                </div>
-              </div>
-            );
-          })}
+          {(messagesData?.messages || []).map((msg) => (
+            <ChatMessageRow
+              key={msg.id}
+              msg={msg}
+              highlighted={highlightedTurnId === msg.id}
+              onRegisterRef={registerTurnRef}
+              onAcceptAllPending={handleAcceptAllPending}
+              onDiffAction={handleDiffAction}
+              onTerminalAction={handleTerminalAction}
+            />
+          ))}
 
           {streamingDraft && (
             <div className="flex items-start gap-3">
@@ -792,115 +1074,16 @@ export const WorkspaceCommandCenter: React.FC = () => {
         </div>
 
         {/* Floating Translucent Bottom Composer + /Prompts Quick Insert */}
-        <form
-          onSubmit={handleSend}
-          className="relative sticky bottom-0 border-t border-border-hairline bg-bg-surface/85 px-3 sm:px-6 py-3 backdrop-blur-md"
-        >
-          {promptPickerOpen && (
-            <div className="mx-auto mb-2 max-w-4xl overflow-hidden rounded-lg border border-border-hairline bg-bg-surface shadow-2xl">
-              <div className="flex items-center justify-between border-b border-border-subtle px-3 py-2 text-xs">
-                <span className="font-semibold text-text-primary">
-                  {t('dashboard.promptsPickerTitle')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setPromptPickerOpen(false)}
-                  className="text-text-muted hover:text-text-primary"
-                >
-                  {t('common.close')}
-                </button>
-              </div>
-              <div className="max-h-52 divide-y divide-border-subtle overflow-y-auto">
-                {(promptsData?.prompts || []).map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setPrompt(p.content);
-                      setPromptPickerOpen(false);
-                    }}
-                    className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-bg-interactive"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-medium text-text-primary">{p.title}</div>
-                      <div className="truncate text-[11px] text-text-muted">{p.description}</div>
-                    </div>
-                    <span className="shrink-0 rounded border border-border-hairline bg-bg-canvas px-2 py-0.5 font-mono text-[10px] text-gold">
-                      {p.category}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="mx-auto flex max-w-4xl flex-col gap-2 rounded-xl border border-border-hairline bg-bg-elevated/90 p-2.5 focus-within:border-gold/60 focus-within:ring-1 focus-within:ring-gold/30 transition-all">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {channel === 'squad-group' &&
-                  squadAgents.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => setPrompt((p) => (p ? `${p} @${a.name} ` : `@${a.name} `))}
-                      className="rounded-md border border-border-hairline bg-bg-surface px-2 py-0.5 font-mono text-[11px] text-text-secondary hover:border-gold hover:text-gold"
-                    >
-                      @{a.name}
-                    </button>
-                  ))}
-
-                <button
-                  type="button"
-                  onClick={() => setPromptPickerOpen((v) => !v)}
-                  aria-expanded={promptPickerOpen}
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors',
-                    promptPickerOpen
-                      ? 'border-gold bg-gold-soft text-gold'
-                      : 'border-border-hairline bg-bg-surface text-text-secondary hover:border-gold hover:text-gold',
-                  )}
-                >
-                  <MessageSquareText className="h-3 w-3" />
-                  <span>{t('dashboard.promptsButton')}</span>
-                </button>
-              </div>
-
-              <span className="hidden sm:inline font-mono text-[10px] text-text-muted">
-                {t('dashboard.composerHint')}
-              </span>
-            </div>
-
-            <div className="flex items-end gap-2">
-              <textarea
-                rows={composerCompact ? 1 : 2}
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend(e);
-                  }
-                }}
-                placeholder={
-                  channel === 'squad-group'
-                    ? t('dashboard.composerPlaceholderGroup')
-                    : t('dashboard.composerPlaceholderDirect', {
-                        name: activeAgentObj?.name || 'agent',
-                      })
-                }
-                className="min-h-[38px] flex-1 resize-none bg-transparent px-1.5 py-1 text-sm leading-relaxed text-text-primary placeholder:text-text-muted focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={!prompt.trim() || sendMutation.isPending}
-                aria-label={t('dashboard.sendMessage')}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold text-on-gold hover:bg-gold-hover disabled:opacity-50"
-              >
-                <ArrowUp className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        </form>
+        <ChatComposer
+          channel={channel}
+          activeAgentName={activeAgentObj?.name}
+          squadAgents={squadAgents}
+          prompts={promptsData?.prompts || []}
+          composerCompact={composerCompact}
+          isSending={sendMutation.isPending}
+          starterDraft={starterDraft}
+          onSend={handleSendText}
+        />
       </section>
 
       {/* Right Pane: Expanded Stage (320px) OR Slim 44px Vertical Icon Dock */}
@@ -912,15 +1095,15 @@ export const WorkspaceCommandCenter: React.FC = () => {
               workspace={ws}
               inspectorTab={inspectorTab}
               setInspectorTab={setInspectorTab}
-              onClose={() => setRightOpen(false)}
+              onClose={handleCloseInspector}
               turnCount={agentTurns.length}
               effectiveTurn={effectiveTurn}
               onSelectTurn={handleSelectTurn}
               tokenTotals={tokenTotals}
               skills={skillsData?.skills || []}
               squadAgents={squadAgents}
-              onToggleSkill={(skillId) => toggleSkillMutation.mutate(skillId)}
-              onOverrideModel={(payload) => overrideModelMutation.mutate(payload)}
+              onToggleSkill={handleToggleSkill}
+              onOverrideModel={handleOverrideModel}
             />
           </aside>
           <aside className="fixed inset-y-0 right-0 z-40 w-[310px] border-l border-border-hairline bg-bg-surface shadow-2xl lg:hidden">
@@ -929,15 +1112,15 @@ export const WorkspaceCommandCenter: React.FC = () => {
               workspace={ws}
               inspectorTab={inspectorTab}
               setInspectorTab={setInspectorTab}
-              onClose={() => setRightOpen(false)}
+              onClose={handleCloseInspector}
               turnCount={agentTurns.length}
               effectiveTurn={effectiveTurn}
               onSelectTurn={handleSelectTurn}
               tokenTotals={tokenTotals}
               skills={skillsData?.skills || []}
               squadAgents={squadAgents}
-              onToggleSkill={(skillId) => toggleSkillMutation.mutate(skillId)}
-              onOverrideModel={(payload) => overrideModelMutation.mutate(payload)}
+              onToggleSkill={handleToggleSkill}
+              onOverrideModel={handleOverrideModel}
             />
           </aside>
         </>

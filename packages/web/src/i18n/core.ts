@@ -51,8 +51,44 @@ export function applyDocumentLanguage(lang: SupportedLocale): void {
   }
 }
 
-function getNestedValue(obj: unknown, dottedKey: string): string | undefined {
-  let current: unknown = obj;
+interface FlatLeafRef {
+  obj: Record<string, unknown>;
+  prop: string;
+}
+
+const TEMPLATE_VAR_RE = /\{\{(\w+)\}\}/g;
+
+function buildLeafRefs(root: unknown): Map<string, FlatLeafRef> {
+  const map = new Map<string, FlatLeafRef>();
+  function visit(node: unknown, prefix: string) {
+    if (!node || typeof node !== 'object') return;
+    const rec = node as Record<string, unknown>;
+    for (const key of Object.keys(rec)) {
+      const val = rec[key];
+      const nextKey = prefix ? `${prefix}.${key}` : key;
+      if (val && typeof val === 'object') {
+        visit(val, nextKey);
+      } else {
+        map.set(nextKey, { obj: rec, prop: key });
+      }
+    }
+  }
+  visit(root, '');
+  return map;
+}
+
+const LEAF_REFS: Record<SupportedLocale, Map<string, FlatLeafRef>> = {
+  en: buildLeafRefs(DICTIONARIES.en),
+  ta: buildLeafRefs(DICTIONARIES.ta),
+};
+
+function getNestedValue(locale: SupportedLocale, dottedKey: string): string | undefined {
+  const ref = LEAF_REFS[locale]?.get(dottedKey);
+  if (ref) {
+    const val = ref.obj[ref.prop];
+    return typeof val === 'string' && val.trim().length > 0 ? val : undefined;
+  }
+  let current: unknown = DICTIONARIES[locale];
   for (const part of dottedKey.split('.')) {
     if (!current || typeof current !== 'object') return undefined;
     current = (current as Record<string, unknown>)[part];
@@ -65,26 +101,27 @@ export function translate(
   key: TranslationKey | string,
   vars?: Record<string, string | number>,
 ): string {
+  const targetLocale: SupportedLocale = DICTIONARIES[locale] ? locale : 'en';
+
   // Support optional count-based plural resolution (`_one` / `_other`)
   let resolvedKey = key;
   if (vars && typeof vars.count === 'number') {
     const pluralKey = `${key}_${vars.count === 1 ? 'one' : 'other'}`;
     if (
-      getNestedValue(DICTIONARIES[locale], pluralKey) !== undefined ||
-      getNestedValue(DICTIONARIES.en, pluralKey) !== undefined
+      getNestedValue(targetLocale, pluralKey) !== undefined ||
+      (targetLocale !== 'en' && getNestedValue('en', pluralKey) !== undefined)
     ) {
       resolvedKey = pluralKey;
     }
   }
 
-  const targetDict = DICTIONARIES[locale] ?? DICTIONARIES.en;
   const template =
-    getNestedValue(targetDict, resolvedKey) ??
-    getNestedValue(DICTIONARIES.en, resolvedKey) ??
+    getNestedValue(targetLocale, resolvedKey) ??
+    (targetLocale !== 'en' ? getNestedValue('en', resolvedKey) : undefined) ??
     '';
 
   if (!vars) return template;
-  return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => {
+  return template.replace(TEMPLATE_VAR_RE, (_match, name: string) => {
     const val = vars[name];
     return val !== undefined ? String(val) : '';
   });

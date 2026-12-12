@@ -9,7 +9,7 @@ interface TerminalCardProps {
   onAction: (artifactId: string, action: 'run' | 'skip') => Promise<void>;
 }
 
-export const TerminalCard: React.FC<TerminalCardProps> = ({ artifact, onAction }) => {
+export const TerminalCard: React.FC<TerminalCardProps> = React.memo(({ artifact, onAction }) => {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -118,4 +118,4 @@ export const TerminalCard: React.FC<TerminalCardProps> = ({ artifact, onAction }
       )}
     </div>
   );
-};
+});
