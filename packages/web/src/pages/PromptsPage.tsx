@@ -4,10 +4,12 @@ import { Check, Copy, MessageSquareText, Pencil, Plus, Search, Trash2 } from 'lu
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState, QueryErrorState } from '@/components/ui/QueryStates';
+import { SeoHead } from '@/components/SeoHead';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n/useTranslation';
 import { cn } from '@/lib/utils';
+import { getSiteUrl, ROUTE_SEO } from '@/seo/catalog';
 import type { PromptTemplate } from '@/types/padai';
 
 const CATEGORIES = ['all', 'architecture', 'frontend', 'backend', 'testing', 'security', 'release'] as const;
@@ -15,7 +17,32 @@ const CATEGORIES = ['all', 'architecture', 'frontend', 'backend', 'testing', 'se
 export const PromptsPage: React.FC = () => {
   const qc = useQueryClient();
   const { pushToast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const seo = ROUTE_SEO.prompts;
+  const seoAlternates = useMemo(
+    () => [
+      { hreflang: 'en', path: seo.enPath },
+      { hreflang: 'ta', path: seo.taPath },
+      { hreflang: 'x-default', path: seo.enPath },
+    ],
+    [seo.enPath, seo.taPath],
+  );
+  const seoJsonLd = useMemo(() => {
+    const siteUrl = getSiteUrl();
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'PadAI', item: `${siteUrl}/workspace` },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: seo.breadcrumbName[language],
+          item: `${siteUrl}${language === 'ta' ? seo.taPath : seo.enPath}`,
+        },
+      ],
+    };
+  }, [language, seo]);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [editing, setEditing] = useState<Partial<PromptTemplate> | null>(null);
@@ -116,6 +143,15 @@ export const PromptsPage: React.FC = () => {
 
   return (
     <div className="flex min-h-full flex-col bg-bg-canvas">
+      <SeoHead
+        title={seo.title[language]}
+        description={seo.description[language]}
+        canonicalPath={language === 'ta' ? seo.taPath : seo.enPath}
+        locale={language}
+        alternates={seoAlternates}
+        mdMirrorPath={seo.mdPath}
+        jsonLd={seoJsonLd}
+      />
       {/* Top App Bar */}
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border-hairline bg-bg-surface px-4 sm:px-6">
         <div className="flex items-center gap-3 min-w-0">

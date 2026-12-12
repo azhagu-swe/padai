@@ -23,10 +23,12 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QueryErrorState } from '@/components/ui/QueryStates';
+import { SeoHead } from '@/components/SeoHead';
 import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { DOC_CHAPTER_SEO, GLOSSARY_DEFINITIONS, getSiteUrl, ROUTE_SEO } from '@/seo/catalog';
 import type {
   DocChapterMeta,
   DocChapterSlug,
@@ -962,11 +964,28 @@ export const DocsPage: React.FC = () => {
   const { lang: langParam, slug: slugParam } = useParams<{ lang?: string; slug?: string }>();
   const navigate = useNavigate();
   const { pushToast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const contentTopRef = useRef<HTMLDivElement>(null);
 
-  const activeLang: DocLanguageId = isValidLang(langParam) ? langParam : DEFAULT_LANG;
+  const activeLang: DocLanguageId = isValidLang(langParam)
+    ? langParam
+    : language === 'ta' && !slugParam
+      ? 'ta'
+      : DEFAULT_LANG;
   const activeSlug = (slugParam || DEFAULT_SLUG) as DocChapterSlug;
+  const uiLocale = activeLang === 'ta' ? 'ta' : 'en';
+  const chapterSeo = DOC_CHAPTER_SEO[activeSlug] ?? DOC_CHAPTER_SEO['01-USER-GUIDE'];
+  const siteUrl = getSiteUrl();
+
+  const docAlternates = useMemo(
+    () => [
+      { hreflang: 'en', path: `/docs/en/${activeSlug}` },
+      { hreflang: 'ta', path: `/docs/ta/${activeSlug}` },
+      { hreflang: 'ta-Latn', path: `/docs/tanglish/${activeSlug}` },
+      { hreflang: 'x-default', path: `/docs/en/${activeSlug}` },
+    ],
+    [activeSlug],
+  );
 
   const [filterQuery, setFilterQuery] = useState('');
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
@@ -984,6 +1003,41 @@ export const DocsPage: React.FC = () => {
   const languages = indexQuery.data?.languages || FALLBACK_LANGUAGES;
   const chapters: DocChapterMeta[] = indexQuery.data?.chapters || [];
   const doc = docQuery.data;
+
+  const docJsonLd = useMemo(() => {
+    const canonicalPath = `/docs/${activeLang}/${activeSlug}`;
+    const articleSchema: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'TechArticle',
+      headline: doc?.title || chapterSeo.title[activeLang],
+      description: chapterSeo.description[activeLang],
+      inLanguage: activeLang === 'tanglish' ? 'ta-Latn' : activeLang,
+      mainEntityOfPage: `${siteUrl}${canonicalPath}`,
+      url: `${siteUrl}${canonicalPath}`,
+      author: { '@type': 'Organization', name: 'PadAI (படை)', url: siteUrl },
+      about: chapterSeo.about,
+    };
+    const breadcrumbSchema: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'PadAI', item: `${siteUrl}/workspace` },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: ROUTE_SEO.docs.breadcrumbName[uiLocale],
+          item: `${siteUrl}/docs`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: doc?.title || chapterSeo.title[activeLang],
+          item: `${siteUrl}${canonicalPath}`,
+        },
+      ],
+    };
+    return [articleSchema, breadcrumbSchema];
+  }, [activeLang, activeSlug, chapterSeo, doc?.title, siteUrl, uiLocale]);
 
   const currentChapterIdx = chapters.findIndex((c) => c.slug === activeSlug);
   const currentChapter = currentChapterIdx >= 0 ? chapters[currentChapterIdx] : undefined;
@@ -1098,9 +1152,32 @@ export const DocsPage: React.FC = () => {
 
   return (
     <div ref={contentTopRef} className="flex min-h-full flex-col bg-bg-canvas pb-20 sm:pb-8">
+      <SeoHead
+        title={chapterSeo.title[activeLang]}
+        description={chapterSeo.description[activeLang]}
+        canonicalPath={`/docs/${activeLang}/${activeSlug}`}
+        locale={uiLocale}
+        ogType="article"
+        alternates={docAlternates}
+        mdMirrorPath={`/docs/${activeLang}/${activeSlug}.md`}
+        jsonLd={docJsonLd}
+      />
       {/* Hero Header */}
       <header className="border-b border-border-hairline bg-bg-surface">
         <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6">
+          <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
+            <Link to="/workspace" className="hover:text-gold">
+              PadAI
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link to="/docs" className="hover:text-gold">
+              {ROUTE_SEO.docs.breadcrumbName[uiLocale]}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="font-medium text-text-primary">
+              {currentChapter ? `${currentChapter.number} · ${currentChapter.title}` : activeSlug}
+            </span>
+          </nav>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1356,14 +1433,48 @@ export const DocsPage: React.FC = () => {
                     )}
                   </div>
                 ) : (
-                  <DocsArticleBody
-                    blocks={blocks}
-                    activeLang={activeLang}
-                    onNavigateDoc={navigateToDoc}
-                    onJumpAnchor={scrollToHeading}
-                    onCopySectionLink={copySectionLink}
-                    onCopyCode={handleCopyCode}
-                  />
+                  <div className="space-y-6">
+                    <aside
+                      aria-label="TL;DR Key Takeaway"
+                      className="rounded-xl border border-gold/35 bg-gold-soft/40 p-4 text-xs leading-relaxed text-text-primary"
+                    >
+                      <div className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-gold">
+                        TL;DR · Key Takeaway
+                      </div>
+                      <p className="text-text-secondary">{chapterSeo.tldr[activeLang]}</p>
+                    </aside>
+
+                    <DocsArticleBody
+                      blocks={blocks}
+                      activeLang={activeLang}
+                      onNavigateDoc={navigateToDoc}
+                      onJumpAnchor={scrollToHeading}
+                      onCopySectionLink={copySectionLink}
+                      onCopyCode={handleCopyCode}
+                    />
+
+                    <section
+                      aria-label="Core Glossary Definitions"
+                      className="border-t border-border-hairline pt-6"
+                    >
+                      <h2 className="mb-3 font-[var(--font-display)] text-base font-semibold text-text-primary">
+                        {uiLocale === 'ta' ? 'முக்கியக் கலைச்சொற்கள் (Glossary)' : 'Core Terms & Definitions'}
+                      </h2>
+                      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {GLOSSARY_DEFINITIONS[uiLocale].map((item) => (
+                          <div
+                            key={item.term}
+                            className="rounded-xl border border-border-hairline bg-bg-elevated/60 p-3.5"
+                          >
+                            <dt className="font-mono text-xs font-semibold text-gold">{item.term}</dt>
+                            <dd className="mt-1 text-xs leading-relaxed text-text-secondary">
+                              {item.definition}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  </div>
                 )}
               </article>
 

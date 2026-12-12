@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, KeyRound, RefreshCw, Rocket, ShieldCheck, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QueryErrorState } from '@/components/ui/QueryStates';
+import { SeoHead } from '@/components/SeoHead';
 import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { getSiteUrl, ROUTE_SEO } from '@/seo/catalog';
 import type { ByokProviderInfo, ProviderId } from '@/types/padai';
 
 export const ByokPage: React.FC = () => {
@@ -14,7 +16,32 @@ export const ByokPage: React.FC = () => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { pushToast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const seo = ROUTE_SEO.keys;
+  const seoAlternates = useMemo(
+    () => [
+      { hreflang: 'en', path: seo.enPath },
+      { hreflang: 'ta', path: seo.taPath },
+      { hreflang: 'x-default', path: seo.enPath },
+    ],
+    [seo.enPath, seo.taPath],
+  );
+  const seoJsonLd = useMemo(() => {
+    const siteUrl = getSiteUrl();
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'PadAI', item: `${siteUrl}/workspace` },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: seo.breadcrumbName[language],
+          item: `${siteUrl}${language === 'ta' ? seo.taPath : seo.enPath}`,
+        },
+      ],
+    };
+  }, [language, seo]);
 
   const {
     data: byokData,
@@ -150,6 +177,17 @@ export const ByokPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      {!workspaceId && (
+        <SeoHead
+          title={seo.title[language]}
+          description={seo.description[language]}
+          canonicalPath={language === 'ta' ? seo.taPath : seo.enPath}
+          locale={language}
+          alternates={seoAlternates}
+          mdMirrorPath={seo.mdPath}
+          jsonLd={seoJsonLd}
+        />
+      )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           {workspaceId && (

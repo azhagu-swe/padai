@@ -16,8 +16,11 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ compact = false, className
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className="shrink-0 drop-shadow-sm"
-        aria-hidden="true"
+        aria-hidden={!compact || undefined}
+        role={compact ? 'img' : undefined}
       >
+        <title>PadAI (படை) Logo</title>
+        <desc>Stylized Tamil letter Pa (ப) housing three AI squad agent nodes.</desc>
         <rect width="64" height="64" rx="16" fill="#0F172A" />
         <rect
           x="1"

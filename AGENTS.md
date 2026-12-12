@@ -27,7 +27,7 @@ packages/server/src/app.ts & routes/* ──(shared DB/FS core; high blast radiu
 | Scope | Action | Command |
 | :--- | :--- | :--- |
 | Changed pkgs | Fast agent harness | `pnpm verify:agent` (or `pnpm verify:agent --all`) |
-| Boundaries | Cross-pkg & drift check | `pnpm check:boundaries` |
+| Boundaries & SEO | Cross-pkg & SEO/JSON-LD check | `pnpm check:boundaries` \| `pnpm verify:seo` |
 | `@padai/server` | Dev / Build / Typecheck | `pnpm --filter @padai/server dev` \| `build` \| `typecheck` |
 | `@padai/server` | Tests / Seed DB | `pnpm --filter @padai/server test` \| `pnpm db:seed` |
 | `@padai/server` | Single test filter | `pnpm --filter @padai/server test -- -t "<test name>"` |

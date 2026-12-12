@@ -88,9 +88,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     staleTime: 15_000,
   });
 
+  const activePath = location.pathname.replace(/^\/ta(?=\/|$)/, '') || '/';
   const keysReady = Boolean(byokData?.anyReady);
   const recentWorkspaces = workspacesData?.workspaces || [];
-  const routeWsMatch = location.pathname.match(/^\/workspace\/([^/]+)/);
+  const routeWsMatch = activePath.match(/^\/workspace\/([^/]+)/);
   const activeWs =
     (routeWsMatch && recentWorkspaces.find((w) => w.id === routeWsMatch[1])) ||
     recentWorkspaces[0];
@@ -214,7 +215,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             )}
             {DESKTOP_NAV_ITEMS.map(
               (item) => {
-                const active = location.pathname.startsWith(item.match);
+                const active = activePath.startsWith(item.match);
                 const Icon = item.icon;
                 const label = t(item.labelKey);
                 return (
@@ -386,7 +387,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         aria-label="Mobile Navigation"
       >
         {MOBILE_NAV_TABS.map((tab) => {
-          const active = location.pathname.startsWith(tab.to);
+          const active = activePath.startsWith(tab.to);
           const Icon = tab.icon;
           return (
             <Link

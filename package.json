@@ -17,6 +17,7 @@
     "db:seed": "pnpm --filter @padai/server seed",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "verify:agent": "node scripts/verify-agent.mjs",
+    "verify:seo": "node scripts/verify-seo.mjs",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"
   },

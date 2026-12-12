@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -13,16 +13,60 @@ import { useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
 import { QueryErrorState } from '@/components/ui/QueryStates';
+import { SeoHead } from '@/components/SeoHead';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { useTranslation } from '@/i18n/useTranslation';
+import { getSiteUrl, ROUTE_SEO, WIKIDATA_ENTITIES } from '@/seo/catalog';
 import type { Workspace } from '@/types/padai';
 
 export const WorkspaceInitPage: React.FC = () => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { pushToast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const seo = ROUTE_SEO.workspace;
+  const wsAlternates = useMemo(
+    () => [
+      { hreflang: 'en', path: seo.enPath },
+      { hreflang: 'ta', path: seo.taPath },
+      { hreflang: 'x-default', path: seo.enPath },
+    ],
+    [seo.enPath, seo.taPath],
+  );
+  const wsJsonLd = useMemo(() => {
+    const siteUrl = getSiteUrl();
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'PadAI (படை)',
+        url: `${siteUrl}/`,
+        inLanguage: ['en', 'ta'],
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${siteUrl}/docs?q={search_term_string}`,
+          'query-input': 'required name=search_term_string',
+        },
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'SoftwareApplication',
+        name: 'PadAI (படை)',
+        applicationCategory: 'DeveloperApplication',
+        operatingSystem: 'Windows, macOS, Linux',
+        license: 'https://opensource.org/licenses/MIT',
+        inLanguage: ['en', 'ta'],
+        description: seo.description[language],
+        about: [
+          WIKIDATA_ENTITIES.multiAgentSystem,
+          WIKIDATA_ENTITIES.largeLanguageModel,
+          WIKIDATA_ENTITIES.sqlite,
+          WIKIDATA_ENTITIES.tamilLanguage,
+        ],
+      },
+    ];
+  }, [language, seo.description]);
 
   const [localPath, setLocalPath] = useState('');
   const [gitUrl, setGitUrl] = useState('');
@@ -140,6 +184,15 @@ export const WorkspaceInitPage: React.FC = () => {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
+      <SeoHead
+        title={seo.title[language]}
+        description={seo.description[language]}
+        canonicalPath={language === 'ta' ? seo.taPath : seo.enPath}
+        locale={language}
+        alternates={wsAlternates}
+        mdMirrorPath={seo.mdPath}
+        jsonLd={wsJsonLd}
+      />
       {/* Centered Hero matching squad_launcher */}
       <section className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
         <div className="inline-flex items-center gap-2 rounded-full border border-border-hairline bg-bg-surface px-3 py-1">

@@ -1,0 +1,242 @@
+{
+  "wikidata": {
+    "multiAgentSystem": {
+      "@type": "Thing",
+      "name": "Multi-agent system",
+      "sameAs": "https://www.wikidata.org/wiki/Q5297240"
+    },
+    "largeLanguageModel": {
+      "@type": "Thing",
+      "name": "Large language model",
+      "sameAs": "https://www.wikidata.org/wiki/Q115305900"
+    },
+    "sqlite": {
+      "@type": "Thing",
+      "name": "SQLite",
+      "sameAs": "https://www.wikidata.org/wiki/Q625209"
+    },
+    "aes": {
+      "@type": "Thing",
+      "name": "Advanced Encryption Standard",
+      "sameAs": "https://www.wikidata.org/wiki/Q189695"
+    },
+    "typescript": {
+      "@type": "Thing",
+      "name": "TypeScript",
+      "sameAs": "https://www.wikidata.org/wiki/Q978185"
+    },
+    "react": {
+      "@type": "Thing",
+      "name": "React",
+      "sameAs": "https://www.wikidata.org/wiki/Q19399674"
+    },
+    "tamilLanguage": {
+      "@type": "Thing",
+      "name": "Tamil language",
+      "sameAs": "https://www.wikidata.org/wiki/Q5885"
+    },
+    "sourceCode": {
+      "@type": "Thing",
+      "name": "Source code",
+      "sameAs": "https://www.wikidata.org/wiki/Q128751"
+    }
+  },
+  "glossary": {
+    "en": [
+      {
+        "term": "PadAI (படை)",
+        "definition": "A local-first, MIT-licensed multi-agent engineering workspace pairing React 19, Hono, SQLite, and encrypted BYOK LLM routing."
+      },
+      {
+        "term": "BYOK Vault (AES-256-GCM)",
+        "definition": "Local credential storage encrypting Anthropic, Google Gemini, OpenAI, and Ollama configurations with a 32-byte key in ~/.padai/.secret.key."
+      },
+      {
+        "term": "DiffCard Safety Gate",
+        "definition": "Interactive unified/split code review card that holds proposed agent file edits in pending state until accepted when Safety Mode is set to Ask."
+      },
+      {
+        "term": "Offline Workspace Assist",
+        "definition": "Zero-API-spend fallback mode that inspects repository files deterministically and generates sample DiffCard and TerminalCard proposals."
+      }
+    ],
+    "ta": [
+      {
+        "term": "PadAI (படை)",
+        "definition": "உங்கள் கணினியில் (Local-First) இயங்கும் BYOK Multi-Agent Engineering Workspace; React 19, Hono, SQLite மற்றும் AES-256-GCM பாதுகாப்பை இணைக்கிறது."
+      },
+      {
+        "term": "BYOK Vault (AES-256-GCM)",
+        "definition": "Claude, Gemini, OpenAI, மற்றும் Ollama API keys-ஐ ~/.padai/.secret.key மூலம் AES-256-GCM முறையில் encrypt செய்து SQLite-இல் சேமிக்கும் பெட்டகம்."
+      },
+      {
+        "term": "DiffCard பாதுகாப்பு கேட்",
+        "definition": "Ask Before Editing Files நிலையில், AI Agent பரிந்துரைக்கும் கோப்பு மாற்றங்களை Unified/Split Diff Card-ஆகக் காட்டி உங்கள் அனுமதிக்குப் பிறகே disk-இல் எழுதும் அமைப்பு."
+      },
+      {
+        "term": "Offline Workspace Assist",
+        "definition": "API key இல்லாத போதும் repository கோப்புகளைப் படித்து மாதிரி DiffCard மற்றும் TerminalCard பரிந்துரைகளைத் தரும் $0 offline உதவி முறை."
+      }
+    ]
+  },
+  "routes": {
+    "workspace": {
+      "title": {
+        "en": "PadAI Workspace Launcher — Local-First AI Agent Squad",
+        "ta": "PadAI Workspace — தமிழ் & English AI Agent Squad தளம்"
+      },
+      "description": {
+        "en": "Initialize a local repository or clone GitHub code into PadAI (படை), a local-first BYOK multi-agent workspace with DiffCard gates and SQLite.",
+        "ta": "உங்கள் local folder அல்லது GitHub repo-வை PadAI (படை) multi-agent workspace-இல் இணைத்து, BYOK AI மற்றும் DiffCard பாதுகாப்புடன் வேகமாகக் கோட் எழுதுங்கள்."
+      },
+      "enPath": "/workspace",
+      "taPath": "/ta/workspace",
+      "mdPath": "/workspace.md",
+      "breadcrumbName": { "en": "Workspace", "ta": "Workspace (பணியிடம்)" }
+    },
+    "agents": {
+      "title": {
+        "en": "PadAI Agent Directory — Custom AI Squad Personas & Models",
+        "ta": "PadAI Agents — தமிழ் AI Squad நிபுணர்கள் & Custom Personas"
+      },
+      "description": {
+        "en": "Configure Thalaivan, Kavi, Porul, and Kaval or create custom AI engineering agents with per-agent Claude, Gemini, OpenAI, and Ollama routing.",
+        "ta": "Thalaivan, Kavi, Porul, Kaval மற்றும் உங்கள் custom AI engineering agents-ஐ Claude, Gemini, OpenAI, Ollama மாடல்களுடன் PadAI-இல் நிர்வகிக்கவும்."
+      },
+      "enPath": "/agents",
+      "taPath": "/ta/agents",
+      "mdPath": "/agents.md",
+      "breadcrumbName": { "en": "Agents", "ta": "Agents (முகவர்கள்)" }
+    },
+    "skills": {
+      "title": {
+        "en": "PadAI Skill Directory — Reusable SKILL.md Playbooks",
+        "ta": "PadAI Skills — SKILL.md திறன் தொகுப்புகள் & Tool Permissions"
+      },
+      "description": {
+        "en": "Browse and author modular SKILL.md engineering playbooks with glob triggers and fs_read, fs_write, terminal, and git tool permissions.",
+        "ta": "fs_read, fs_write, terminal, git அனுமதிகளுடன் கூடிய SKILL.md engineering playbooks மற்றும் trigger patterns-ஐ PadAI Skill Directory-இல் உருவாக்குங்கள்."
+      },
+      "enPath": "/skills",
+      "taPath": "/ta/skills",
+      "mdPath": "/skills.md",
+      "breadcrumbName": { "en": "Skills", "ta": "Skills (திறன்கள்)" }
+    },
+    "prompts": {
+      "title": {
+        "en": "PadAI Prompt Library — Engineering Workflow Templates",
+        "ta": "PadAI Prompts — Architecture, QA & Security Prompt நூலகம்"
+      },
+      "description": {
+        "en": "Reuse and customize engineering prompt templates for architecture RFCs, responsive React audits, SQLite hardening, Vitest suites, and PR notes.",
+        "ta": "Architecture RFC, React responsive audit, SQLite பாதுகாப்பு, Vitest சோதனை மற்றும் release notes-க்கான prompt templates-ஐ PadAI-இல் பயன்படுத்துங்கள்."
+      },
+      "enPath": "/prompts",
+      "taPath": "/ta/prompts",
+      "mdPath": "/prompts.md",
+      "breadcrumbName": { "en": "Prompts", "ta": "Prompts (வழிகாட்டிகள்)" }
+    },
+    "keys": {
+      "title": {
+        "en": "PadAI BYOK Vault — Encrypted AES-256-GCM AI API Keys",
+        "ta": "PadAI BYOK Vault — AES-256-GCM பாதுகாப்பான API Keys பெட்டகம்"
+      },
+      "description": {
+        "en": "Store Claude, Gemini, OpenAI, and local Ollama credentials encrypted locally with AES-256-GCM, masked previews, and per-agent model overrides.",
+        "ta": "Claude, Gemini, OpenAI மற்றும் Ollama API keys-ஐ உங்கள் கணினியிலேயே AES-256-GCM encryption உடன் பாதுகாப்பாகச் சேமித்து agent models-ஐ தேர்வு செய்யுங்கள்."
+      },
+      "enPath": "/keys",
+      "taPath": "/ta/keys",
+      "mdPath": "/keys.md",
+      "breadcrumbName": { "en": "BYOK Vault", "ta": "BYOK Vault" }
+    },
+    "docs": {
+      "title": {
+        "en": "PadAI Documentation — English, Tanglish & Tamil Guides",
+        "ta": "PadAI ஆவணங்கள் — தமிழ், Tanglish & English தொழில்நுட்பக் கையேடு"
+      },
+      "description": {
+        "en": "Read complete PadAI (படை) user guides, monorepo architecture, REST and WebSocket API references, and troubleshooting in English, Tanglish, and Tamil.",
+        "ta": "PadAI (படை) பயனர் கையேடு, monorepo கட்டமைப்பு, REST/WebSocket API குறிப்பு மற்றும் சிக்கல் தீர்வுகளை தமிழ், Tanglish மற்றும் English-இல் படியுங்கள்."
+      },
+      "enPath": "/docs",
+      "taPath": "/ta/docs",
+      "mdPath": "/docs/en/01-USER-GUIDE.md",
+      "breadcrumbName": { "en": "Docs", "ta": "Docs (ஆவணங்கள்)" }
+    }
+  },
+  "chapters": {
+    "01-USER-GUIDE": {
+      "title": {
+        "en": "PadAI User Guide — 4-Stage Workflow & DiffCard Gates",
+        "ta": "PadAI பயனர் கையேடு — 4-Stage Workflow & DiffCard வழிகாட்டி",
+        "tanglish": "PadAI User Guide (Tanglish) — Setup, BYOK & DiffCard"
+      },
+      "description": {
+        "en": "Install PadAI, configure encrypted BYOK keys or Offline Workspace Assist, assemble your AI squad, and review edits via DiffCard and TerminalCard.",
+        "ta": "PadAI நிறுவுதல், AES-256-GCM BYOK vault அல்லது Offline Assist, AI squad அமைப்பு மற்றும் DiffCard/TerminalCard மூலம் பாதுகாப்பாகக் கோட் மாற்றும் முறை.",
+        "tanglish": "PadAI install panni local repo connect pannuvathu, AES-256-GCM BYOK vault, Offline Assist, DiffCard & TerminalCard usage-ai Tanglish-il padiyungal."
+      },
+      "tldr": {
+        "en": "PadAI runs locally on port 4173, stores state in ~/.padai/padai.db, encrypts API keys with AES-256-GCM, and gates file edits behind interactive DiffCards.",
+        "ta": "PadAI உங்கள் கணினியில் port 4173-இல் இயங்கி, SQLite மற்றும் AES-256-GCM பாதுகாப்போடு DiffCard/TerminalCard அனுமதி வழியாக AI கோட் மாற்றங்களைச் செயல்படுத்துகிறது.",
+        "tanglish": "PadAI ungal local machine-il port 4173-il run aagi, SQLite + AES-256-GCM security-udan DiffCard/TerminalCard approval vazhiyaaga code changes seigirathu."
+      },
+      "aboutKeys": ["multiAgentSystem", "largeLanguageModel", "aes", "tamilLanguage"]
+    },
+    "02-DEVELOPER-GUIDE": {
+      "title": {
+        "en": "PadAI Developer Guide — Monorepo, Orchestrator & React",
+        "ta": "PadAI Developer Guide — Monorepo, Orchestrator & React கட்டமைப்பு",
+        "tanglish": "PadAI Developer Guide (Tanglish) — Server & Web Design"
+      },
+      "description": {
+        "en": "Explore PadAI monorepo boundaries, Hono REST services, Vercel AI SDK squad orchestration, workspace path sandboxing, and React 19 SPA architecture.",
+        "ta": "PadAI monorepo கட்டமைப்பு, Hono REST API, Vercel AI SDK multi-agent orchestration, path traversal பாதுகாப்பு மற்றும் React 19 UI வடிவமைப்பைப் பாருங்கள்.",
+        "tanglish": "PadAI monorepo architecture, Hono API routes, Vercel AI SDK orchestrator, workspace-fs path safety, matrum React 19 SPA structure-ai therinthu kollungal."
+      },
+      "tldr": {
+        "en": "PadAI isolates @padai/server (Hono, Drizzle, SQLite, Vercel AI SDK) and @padai/web (React 19, Vite, Tailwind v4) with strict path-traversal sandboxing.",
+        "ta": "@padai/server (Hono, Drizzle, SQLite, Vercel AI SDK) மற்றும் @padai/web (React 19, Vite, Tailwind v4) தனிமைப்படுத்தப்பட்ட கட்டமைப்பு மற்றும் path பாதுகாப்புடன் இயங்குகின்றன.",
+        "tanglish": "@padai/server (Hono, Drizzle, SQLite) matrum @padai/web (React 19, Vite, Tailwind v4) clean package isolation matrum resolveSafeWorkspacePath security-udan work aagirathu."
+      },
+      "aboutKeys": ["typescript", "react", "multiAgentSystem", "sourceCode"]
+    },
+    "03-API-AND-DATA-REFERENCE": {
+      "title": {
+        "en": "PadAI API & Data Reference — SQLite, REST & WebSocket",
+        "ta": "PadAI API & Data குறிப்பு — SQLite, REST & WebSocket ஒப்பந்தம்",
+        "tanglish": "PadAI API Reference (Tanglish) — REST, WS & SQLite Schema"
+      },
+      "description": {
+        "en": "Complete reference for PadAI SQLite tables, Drizzle schemas, REST endpoints, X-Padai-Lang localization headers, and /ws real-time streaming events.",
+        "ta": "PadAI SQLite அட்டவணைகள், Drizzle schema, REST endpoints, X-Padai-Lang தமிழ் header மற்றும் /ws live streaming events பற்றிய முழுமையான தொழில்நுட்பக் குறிப்பு.",
+        "tanglish": "PadAI SQLite tables, Drizzle ORM schema, REST endpoints, X-Padai-Lang header, matrum /ws real-time WebSocket events-in muzhu API reference."
+      },
+      "tldr": {
+        "en": "PadAI persists 6 SQLite tables (skills, agents, byok_keys, workspaces, messages, prompts) and streams chat:chunk, agent:status, and fs:changed over /ws.",
+        "ta": "PadAI 6 SQLite tables-இல் (skills, agents, byok_keys, workspaces, messages, prompts) தரவைச் சேமித்து /ws வழியாக live events-ஐ அனுப்புகிறது.",
+        "tanglish": "PadAI 6 SQLite tables (skills, agents, byok_keys, workspaces, messages, prompts) use panni /ws vazhiyaaga chat:chunk, agent:status events stream seigirathu."
+      },
+      "aboutKeys": ["sqlite", "typescript", "sourceCode"]
+    },
+    "04-CONTRIBUTING-AND-TROUBLESHOOTING": {
+      "title": {
+        "en": "PadAI Contributing & Troubleshooting — FAQ & Checks",
+        "ta": "PadAI பங்களிப்பு & சிக்கல் தீர்வு — FAQ & Verification வழிகாட்டி",
+        "tanglish": "PadAI Troubleshooting & FAQ (Tanglish) — Fixes & Checks"
+      },
+      "description": {
+        "en": "Environment variables, verify:agent and boundary check scripts, PowerShell tips, and troubleshooting FAQs for Vite proxy, Ollama, and SQLite seeds.",
+        "ta": "Environment variables, verify:agent மற்றும் boundary சரிபார்ப்புகள், PowerShell குறிப்புகள், Vite proxy, Ollama, SQLite சிக்கல்களுக்கான FAQ தீர்வுகள்.",
+        "tanglish": "Environment variables, verify:agent, check:boundaries scripts, PowerShell tips, matrum Vite proxy, Ollama, SQLite seed troubleshooting FAQ-gal."
+      },
+      "tldr": {
+        "en": "Run pnpm verify:agent --all and pnpm check:boundaries before PRs, isolate test DBs via PADAI_HOME/PADAI_DB_PATH, and check port 4173 for Vite proxy issues.",
+        "ta": "PR முன் pnpm verify:agent --all இயக்கவும்; சோதனைகளில் PADAI_HOME/PADAI_DB_PATH தனிமைப்படுத்தவும்; Vite proxy error வந்தால் port 4173-இல் server இயங்குவதை உறுதி செய்யவும்.",
+        "tanglish": "PR munbu pnpm verify:agent --all run pannunga; tests-il PADAI_HOME/PADAI_DB_PATH set pannunga; Vite 500 ECONNREFUSED vantha port 4173 server check pannunga."
+      },
+      "aboutKeys": ["sqlite", "typescript", "tamilLanguage"]
+    }
+  }
+}

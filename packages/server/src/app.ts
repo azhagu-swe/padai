@@ -50,14 +50,47 @@ export function createApp() {
     process.env.PADAI_WEB_DIST || path.resolve(__dirname, '..', '..', 'web', 'dist');
 
   if (shouldServeStatic && fs.existsSync(webDist)) {
-    const relRoot = (path.relative(process.cwd(), webDist) || '.').replace(/\\/g, '/');
-    const indexHtmlPath = path.join(webDist, 'index.html');
+    const resolvedWebDist = path.resolve(webDist);
+    const relRoot = (path.relative(process.cwd(), resolvedWebDist) || '.').replace(/\\/g, '/');
+    const indexHtmlPath = path.join(resolvedWebDist, 'index.html');
     const cachedIndexHtml = fs.existsSync(indexHtmlPath)
       ? fs.readFileSync(indexHtmlPath, 'utf8')
       : null;
+    const prerenderCache = new Map<string, string>();
+
+    app.use('/*', async (c, next) => {
+      if (c.req.path.endsWith('.md')) {
+        const relMd = c.req.path.replace(/^\/+/, '');
+        const candidate = path.resolve(resolvedWebDist, relMd);
+        const relCheck = path.relative(resolvedWebDist, candidate);
+        if (!relCheck.startsWith('..') && !path.isAbsolute(relCheck) && fs.existsSync(candidate)) {
+          const md = fs.readFileSync(candidate, 'utf8');
+          return c.text(md, 200, { 'Content-Type': 'text/markdown; charset=utf-8' });
+        }
+      }
+      await next();
+    });
 
     app.use('/*', serveStatic({ root: relRoot }));
     app.get('*', (c) => {
+      const cleanRel = c.req.path.replace(/^\/+|\/+$/g, '');
+      if (cleanRel) {
+        const cachedRoute = prerenderCache.get(cleanRel);
+        if (cachedRoute !== undefined) {
+          return c.html(cachedRoute);
+        }
+        const routeHtmlPath = path.resolve(resolvedWebDist, cleanRel, 'index.html');
+        const relCheck = path.relative(resolvedWebDist, routeHtmlPath);
+        if (
+          !relCheck.startsWith('..') &&
+          !path.isAbsolute(relCheck) &&
+          fs.existsSync(routeHtmlPath)
+        ) {
+          const html = fs.readFileSync(routeHtmlPath, 'utf8');
+          if (prerenderCache.size < 64) prerenderCache.set(cleanRel, html);
+          return c.html(html);
+        }
+      }
       if (cachedIndexHtml !== null) {
         return c.html(cachedIndexHtml);
       }

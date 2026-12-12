@@ -1,8 +1,9 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { ToastProvider } from '@/components/ui/Toast';
+import { useAppStore } from '@/store/useAppStore';
 
 const AgentsPage = lazy(() =>
   import('@/pages/AgentsPage').then((m) => ({ default: m.AgentsPage })),
@@ -38,6 +39,14 @@ const queryClient = new QueryClient({
   },
 });
 
+const TamilRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const setLanguage = useAppStore((s) => s.setLanguage);
+  useEffect(() => {
+    setLanguage('ta');
+  }, [setLanguage]);
+  return <>{children}</>;
+};
+
 export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
@@ -57,6 +66,12 @@ export const App: React.FC = () => {
                 <Route path="/keys" element={<ByokPage />} />
                 <Route path="/docs" element={<DocsPage />} />
                 <Route path="/docs/:lang/:slug" element={<DocsPage />} />
+                <Route path="/ta/workspace" element={<TamilRoute><WorkspaceInitPage /></TamilRoute>} />
+                <Route path="/ta/agents" element={<TamilRoute><AgentsPage /></TamilRoute>} />
+                <Route path="/ta/skills" element={<TamilRoute><SkillsPage /></TamilRoute>} />
+                <Route path="/ta/prompts" element={<TamilRoute><PromptsPage /></TamilRoute>} />
+                <Route path="/ta/keys" element={<TamilRoute><ByokPage /></TamilRoute>} />
+                <Route path="/ta/docs" element={<TamilRoute><DocsPage /></TamilRoute>} />
                 <Route path="*" element={<Navigate to="/workspace" replace />} />
               </Routes>
             </Suspense>

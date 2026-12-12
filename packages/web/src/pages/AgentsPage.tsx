@@ -4,10 +4,12 @@ import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState, QueryErrorState } from '@/components/ui/QueryStates';
+import { SeoHead } from '@/components/SeoHead';
 import { useToast } from '@/components/ui/Toast';
 import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { getSiteUrl, ROUTE_SEO } from '@/seo/catalog';
 import { useAppStore } from '@/store/useAppStore';
 import type { Agent, ProviderId } from '@/types/padai';
 
@@ -28,7 +30,32 @@ const ENGINE_CARDS: Array<{
 export const AgentsPage: React.FC = () => {
   const qc = useQueryClient();
   const { pushToast } = useToast();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const seo = ROUTE_SEO.agents;
+  const seoAlternates = useMemo(
+    () => [
+      { hreflang: 'en', path: seo.enPath },
+      { hreflang: 'ta', path: seo.taPath },
+      { hreflang: 'x-default', path: seo.enPath },
+    ],
+    [seo.enPath, seo.taPath],
+  );
+  const seoJsonLd = useMemo(() => {
+    const siteUrl = getSiteUrl();
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'PadAI', item: `${siteUrl}/workspace` },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: seo.breadcrumbName[language],
+          item: `${siteUrl}${language === 'ta' ? seo.taPath : seo.enPath}`,
+        },
+      ],
+    };
+  }, [language, seo]);
   const agentStatuses = useAppStore((s) => s.agentStatuses);
   const [search, setSearch] = useState('');
   const [filterKind, setFilterKind] = useState<'all' | 'builtin' | 'custom'>('all');
@@ -132,6 +159,15 @@ export const AgentsPage: React.FC = () => {
 
   return (
     <div className="flex min-h-full flex-col bg-bg-canvas">
+      <SeoHead
+        title={seo.title[language]}
+        description={seo.description[language]}
+        canonicalPath={language === 'ta' ? seo.taPath : seo.enPath}
+        locale={language}
+        alternates={seoAlternates}
+        mdMirrorPath={seo.mdPath}
+        jsonLd={seoJsonLd}
+      />
       {/* Top App Bar matching agent_directory */}
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border-hairline bg-bg-surface px-4 sm:px-6">
         <div className="flex items-center gap-3 min-w-0">
