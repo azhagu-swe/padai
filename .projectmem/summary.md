@@ -14,28 +14,29 @@ PadAI (படை) — Local-First BYOK Multi-Agent Engineering Workspace
 ## Notes
 - first commit
 - feat: add server and web packages with internationalization and UI components
+- New feature: feat: add web frontend package and server static integration with SEO and schema generation [packages/server/src/app.ts]
 
 ## Key files
-- `packages/server/src/routes/skills.ts`
-- `packages/web/src/store/useAppStore.ts`
-- `packages/web/src/components/ui/Toast.tsx`
-- `packages/web/src/components/QuickSwitcherModal.tsx`
-- `packages/server/src/services/orchestrator.ts`
-- `packages/web/src/pages/AgentsPage.tsx`
-- `packages/web/index.html`
-- `packages/server/src/services/terminal.ts`
-- `packages/web/src/components/DiffCard.tsx`
-- `packages/web/src/pages/PromptsPage.tsx`
-- `packages/web/src/components/WebTerminal.tsx`
-- `packages/server/src/services/workspace-fs.ts`
-- `packages/web/src/lib/api.ts`
 - `packages/server/src/app.ts`
+- `packages/web/index.html`
+- `packages/server/src/routes/docs.ts`
+- `packages/web/src/pages/WorkspaceCommandCenter.tsx`
+- `packages/server/src/index.ts`
+- `packages/server/src/services/terminal.ts`
+- `packages/server/src/services/workspace-fs.ts`
+- `packages/server/src/routes/agents.ts`
+- `packages/web/src/components/WebTerminal.tsx`
 - `packages/server/src/routes/prompts.ts`
-- `packages/web/src/components/SettingsModal.tsx`
+- `packages/web/src/pages/AgentsPage.tsx`
+- `packages/web/src/components/workspace/WorkspaceSidebarPane.tsx`
+- `packages/web/src/index.css`
 - `packages/server/src/services/ai-providers.ts`
-- `packages/web/src/components/ui/QueryStates.tsx`
-- `packages/web/src/components/workspace/InspectorPanel.tsx`
+- `packages/web/src/pages/SkillsPage.tsx`
+- `packages/web/src/store/useAppStore.ts`
 - `packages/web/src/components/ui/Modal.tsx`
+- `packages/web/src/lib/api.ts`
+- `packages/web/src/components/ui/ConfirmDialog.tsx`
+- `packages/web/src/pages/WorkspaceInitPage.tsx`
 
 ## Open questions
 - None logged yet.
