@@ -218,6 +218,13 @@ sequenceDiagram
 
 ## 4. Artifact Contracts (`MessageArtifact`)
 
+<SvgDiagram
+  src="/diagrams/04-safety-gates.svg"
+  alt="PadAI DiffArtifact மற்றும் TerminalArtifact பாதுகாப்பு கேட் ஒப்பந்தம்"
+  caption="propose_file_edit (DiffArtifact) மற்றும் propose_terminal_command (TerminalArtifact) ask/auto பாதுகாப்பு வழிகள்"
+  aspectRatio="960 / 560"
+/>
+
 `packages/server/src/services/orchestrator.ts` மற்றும் `packages/web/src/types/padai.ts` ஆகிய இரண்டிலும் கீழ்க்காணும் types ஒரே மாதிரியாகப் பராமரிக்கப்படுகின்றன:
 
 ### `DiffArtifact`

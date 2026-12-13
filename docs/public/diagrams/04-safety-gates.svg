@@ -1,0 +1,64 @@
+<svg viewBox="0 0 960 560" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="gates-title gates-desc">
+  <title id="gates-title">PadAI DiffCard and TerminalCard Safety Gates</title>
+  <desc id="gates-desc">Human-in-the-loop safety gates showing how propose_file_edit and propose_terminal_command route through ask vs auto safety modes to DiffCard and TerminalCard execution.</desc>
+
+  <defs>
+    <marker id="gates-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--padai-svg-accent, #f59e0b)" />
+    </marker>
+    <marker id="gates-arrow-info" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--padai-svg-info, #38bdf8)" />
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="560" rx="18" fill="var(--padai-svg-canvas, #0a0e17)" />
+
+  <!-- Top: Proposal -->
+  <g>
+    <rect x="260" y="36" width="440" height="108" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" />
+    <text x="480" y="72" text-anchor="middle" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">1. AGENT TOOL CALL</text>
+    <text x="480" y="100" text-anchor="middle" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">propose_file_edit &amp; propose_terminal_command</text>
+    <text x="480" y="126" text-anchor="middle" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Workspace safetyMode checked before touching disk</text>
+  </g>
+
+  <!-- Mid Left: Ask Mode -->
+  <g>
+    <rect x="44" y="198" width="388" height="124" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" />
+    <text x="70" y="234" fill="var(--padai-svg-info, #38bdf8)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">2A. ASK MODE (DEFAULT)</text>
+    <text x="70" y="262" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Pending Human Approval Gate</text>
+    <text x="70" y="290" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Both DiffCard &amp; TerminalCard wait for user click</text>
+  </g>
+
+  <!-- Mid Right: Auto Mode -->
+  <g>
+    <rect x="528" y="198" width="388" height="124" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-stroke, #1e293b)" stroke-width="2" />
+    <text x="554" y="234" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">2B. AUTO-APPLY MODE</text>
+    <text x="554" y="262" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Immediate File Write Only</text>
+    <text x="554" y="290" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">File edits auto-accept; commands still stay pending</text>
+  </g>
+
+  <!-- Bottom Left: DiffCard -->
+  <g>
+    <rect x="44" y="382" width="388" height="140" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-success, #34d399)" stroke-width="2" />
+    <text x="70" y="418" fill="var(--padai-svg-success, #34d399)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">3A. DIFFCARD GATE</text>
+    <text x="70" y="446" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Unified / Split Review &amp; Accept</text>
+    <text x="70" y="474" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">POST /artifacts/diff → resolveSafeWorkspacePath</text>
+    <text x="70" y="498" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">chokidar broadcasts fs:changed to File Tree</text>
+  </g>
+
+  <!-- Bottom Right: TerminalCard -->
+  <g>
+    <rect x="528" y="382" width="388" height="140" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" />
+    <text x="554" y="418" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">3B. TERMINALCARD GATE</text>
+    <text x="554" y="446" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Run Command or Skip</text>
+    <text x="554" y="474" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">POST /artifacts/terminal → exec in rootPath</text>
+    <text x="554" y="498" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">30s timeout • 512 KB buffer • exit code badge</text>
+  </g>
+
+  <!-- Connectors -->
+  <path d="M 380 144 L 380 172 L 238 172 L 238 190" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" marker-end="url(#gates-arrow-info)" />
+  <path d="M 580 144 L 580 172 L 722 172 L 722 190" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#gates-arrow-accent)" />
+  <line x1="238" y1="322" x2="238" y2="374" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" marker-end="url(#gates-arrow-info)" />
+  <path d="M 238 348 L 620 348 L 620 374" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" marker-end="url(#gates-arrow-info)" />
+  <line x1="722" y1="322" x2="722" y2="374" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#gates-arrow-accent)" />
+</svg>

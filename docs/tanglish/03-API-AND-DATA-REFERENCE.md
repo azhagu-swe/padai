@@ -243,6 +243,13 @@ Server -> Client `WsServerEvent` union (`packages/server/src/services/ws-hub.ts`
 
 ## 4. Artifacts & Agent Tool Contracts
 
+<SvgDiagram
+  src="/diagrams/04-safety-gates.svg"
+  alt="PadAI DiffArtifact matrum TerminalArtifact safety gate contracts"
+  caption="propose_file_edit (DiffArtifact) matrum propose_terminal_command (TerminalArtifact) safetyMode gates flow"
+  aspectRatio="960 / 560"
+/>
+
 ### Artifact Shapes (`packages/web/src/types/padai.ts` <-> `orchestrator.ts`)
 
 ```ts

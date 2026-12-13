@@ -96,6 +96,13 @@ pnpm dev
 
 3. API Key (அல்லது Ollama Base URL) உள்ளிட்டு **Verify & Save** click செய்யவும்.
 
+<SvgDiagram
+  src="/diagrams/03-byok-vault-flow.svg"
+  alt="PadAI AES-256-GCM BYOK Vault மற்றும் Offline Assist ஓட்டம்"
+  caption="AES-256-GCM BYOK Vault (~/.padai/.secret.key) மற்றும் $0 Offline Workspace Assist மாற்று வழி"
+  aspectRatio="960 / 540"
+/>
+
 ---
 
 ## 4. Workspace உருவாக்குதல் மற்றும் Rescan
@@ -117,6 +124,13 @@ pnpm dev
 ### Workspace Rescan
 
 உங்கள் project-இல் புதிய packages அல்லது files சேர்த்த பிறகு tech stack மற்றும் file tree-ஐப் புதுப்பிக்க, Command Center-இல் உள்ள **Rescan** button-ஐ click செய்யவும் (`POST /api/workspaces/:id/rescan`).
+
+<SvgDiagram
+  src="/diagrams/01-four-stage-workflow.svg"
+  alt="PadAI 4-நிலை Workspace செயல்முறை வரைபடம்"
+  caption="4-நிலை செயல்முறை: Initialize → Scan & Squad → BYOK Vault (அல்லது Skip) → Command Center"
+  aspectRatio="960 / 540"
+/>
 
 ---
 
@@ -193,6 +207,13 @@ sequenceDiagram
 - Agent ஒரு command-ஐப் பரிந்துரைக்கும் போது `Pending Gate` badge உடன் **TerminalCard** தோன்றும்.
 - **Run** click செய்தால் workspace root folder-இல் command இயங்கும் (`30 seconds` timeout, `512 KB` buffer). முடிந்ததும் exit code (`PASS • exit 0`) மற்றும் output காட்டப்படும்.
 - வேண்டாம் என்றால் **Skip** click செய்யலாம்.
+
+<SvgDiagram
+  src="/diagrams/04-safety-gates.svg"
+  alt="PadAI DiffCard மற்றும் TerminalCard பாதுகாப்பு கேட்கள்"
+  caption="Ask மற்றும் Auto-Apply முறைகளில் DiffCard / TerminalCard அனுமதி கேட்கள் செயல்படும் விதம்"
+  aspectRatio="960 / 560"
+/>
 
 ---
 

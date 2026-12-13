@@ -34,13 +34,12 @@ node bin/padai.mjs start --port 4500
 
 ## 2. The 4-Stage Workspace Workflow
 
-```mermaid
-flowchart LR
-  S1["Stage 1: Initialize (/workspace)"] --> S2["Stage 2: Scan & Squad (/workspace/:id/setup)"]
-  S2 --> S3["Stage 3: BYOK Vault (/workspace/:id/byok)"]
-  S2 -- "Skip BYOK & Launch" --> S4["Stage 4: Command Center (/workspace/:id)"]
-  S3 --> S4
-```
+<SvgDiagram
+  src="/diagrams/01-four-stage-workflow.svg"
+  alt="PadAI 4-stage local workspace workflow from Initialize and Scan & Squad to BYOK Vault and Command Center"
+  caption="4-stage progression: Initialize → Scan & Assemble Squad → BYOK Vault (or Skip for $0 Offline Assist) → Command Center"
+  aspectRatio="960 / 540"
+/>
 
 ### Stage 1: Workspace Initialize (`/workspace`)
 
@@ -75,6 +74,13 @@ flowchart LR
 > [!TIP]
 > If no BYOK key or environment variable is configured, PadAI automatically uses **Offline Workspace Assist**, inspecting real files in your repository and generating sample `DiffCard` and `TerminalCard` proposals so you can test the workflow with zero API spend.
 
+<SvgDiagram
+  src="/diagrams/03-byok-vault-flow.svg"
+  alt="PadAI AES-256-GCM BYOK Vault and Offline Assist resolution flow"
+  caption="Encrypted key lifecycle: ~/.padai/.secret.key → AES-256-GCM → byok_keys → Cloud/Ollama or $0 Offline Workspace Assist"
+  aspectRatio="960 / 540"
+/>
+
 ---
 
 ## 3. Command Center (`/workspace/:id`)
@@ -107,6 +113,13 @@ Command Center is a three-pane engineering studio:
 
 > [!WARNING]
 > **Auto-Apply** writes proposed files immediately without waiting for your click. Keep **Ask Before Editing Files** enabled when running broad refactors.
+
+<SvgDiagram
+  src="/diagrams/04-safety-gates.svg"
+  alt="PadAI DiffCard and TerminalCard human-in-the-loop safety gates"
+  caption="Ask vs. Auto-Apply routing for DiffCard file proposals and TerminalCard shell commands"
+  aspectRatio="960 / 560"
+/>
 
 ### Interactive Terminal Cards (`TerminalCard`) & Embedded Shell
 

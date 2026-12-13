@@ -35,8 +35,8 @@ features:
 ---
 
 <SvgDiagram
-  src="/diagrams/padai-architecture.svg"
+  src="/diagrams/02-monorepo-architecture.svg"
   alt="PadAI கணினி உள்ளகக் கட்டமைப்பு வரைபடம்"
   caption="PadAI (படை) Local-First கட்டமைப்பு — 4 தீம்களுக்கும் ஏற்ப நிறம் மாறும் வரைபடம்"
-  aspectRatio="920 / 340"
+  aspectRatio="960 / 560"
 />

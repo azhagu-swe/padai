@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 export type PadaiTheme = 'dark' | 'light' | 'abyss' | 'paper';
 
@@ -20,6 +20,7 @@ const themes: Array<{ id: PadaiTheme; label: string }> = [
 ];
 
 const currentTheme = ref<PadaiTheme>('dark');
+const buttonRefs = ref<HTMLButtonElement[]>([]);
 
 function isPadaiTheme(value: string | null): value is PadaiTheme {
   return value === 'dark' || value === 'light' || value === 'abyss' || value === 'paper';
@@ -59,12 +60,14 @@ function onStorageSync(event: StorageEvent) {
   }
 }
 
-function onKeydown(event: KeyboardEvent, index: number) {
+async function onKeydown(event: KeyboardEvent, index: number) {
   if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
   event.preventDefault();
   const delta = event.key === 'ArrowRight' ? 1 : -1;
   const nextIndex = (index + delta + themes.length) % themes.length;
   applyTheme(themes[nextIndex].id);
+  await nextTick();
+  buttonRefs.value[nextIndex]?.focus();
 }
 
 onMounted(() => {
@@ -98,6 +101,7 @@ onBeforeUnmount(() => {
     <button
       v-for="(t, idx) in themes"
       :key="t.id"
+      :ref="(el) => { if (el) buttonRefs[idx] = el as HTMLButtonElement }"
       type="button"
       role="radio"
       :aria-checked="currentTheme === t.id"
@@ -114,17 +118,24 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .padai-theme-switcher {
-  display: inline-flex;
   align-items: center;
   gap: 3px;
   padding: 3px;
   border-radius: 10px;
   border: 1px solid var(--vp-c-border);
   background: var(--vp-c-bg-alt);
+  flex-shrink: 0;
 }
 
 .padai-theme-switcher.is-desktop {
-  margin-left: 12px;
+  display: none;
+  margin-left: 10px;
+}
+
+@media (min-width: 768px) {
+  .padai-theme-switcher.is-desktop {
+    display: inline-flex;
+  }
 }
 
 .padai-theme-switcher.is-mobile {
@@ -132,8 +143,14 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 100%;
   margin-top: 16px;
-  gap: 6px;
-  padding: 6px;
+  gap: 8px;
+  padding: 8px;
+}
+
+@media (min-width: 768px) {
+  .padai-theme-switcher.is-mobile {
+    display: none;
+  }
 }
 
 .theme-pill {
@@ -142,10 +159,11 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 6px;
   min-height: 28px;
-  padding: 4px 9px;
+  padding: 4px 8px;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
+  white-space: nowrap;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -155,9 +173,23 @@ onBeforeUnmount(() => {
   transition: background-color 140ms ease, color 140ms ease;
 }
 
+@media (min-width: 768px) and (max-width: 1120px) {
+  .padai-theme-switcher.is-desktop {
+    margin-left: 6px;
+    gap: 2px;
+    padding: 2px;
+  }
+
+  .is-desktop .theme-pill {
+    padding: 4px 6px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+}
+
 .is-mobile .theme-pill {
   min-height: 44px;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .theme-pill:hover {

@@ -234,6 +234,13 @@ Invoke-RestMethod -Uri "http://localhost:4173/api/byok"
 
 ### Message Artifacts (`MessageArtifact`)
 
+<SvgDiagram
+  src="/diagrams/04-safety-gates.svg"
+  alt="PadAI DiffArtifact and TerminalArtifact safety gate contract flow"
+  caption="How propose_file_edit (DiffArtifact) and propose_terminal_command (TerminalArtifact) move through ask vs. auto safety gates"
+  aspectRatio="960 / 560"
+/>
+
 - **`DiffArtifact`:**
   ```ts
   {

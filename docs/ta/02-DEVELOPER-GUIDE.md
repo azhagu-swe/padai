@@ -21,13 +21,12 @@ PadAI ஒரு `pnpm` monorepo ஆகும். அனைத்து packages-
 | `packages/web` | `@padai/web` | React 19, Vite 6, Tailwind CSS v4, TanStack Query v5, Zustand v5, `xterm.js` | Command Center SPA, File tree, `DiffCard`, `TerminalCard`, Catalogs, Docs reader |
 | `scripts/` | Root Scripts | Node ESM | `verify-agent.mjs` (fast CI harness) & `check-boundaries.mjs` (isolation check) |
 
-```mermaid
-flowchart TD
-    CLI["bin/padai.mjs"] -->|imports compiled dist/| SRV["packages/server/dist/"]
-    WEB["packages/web (Vite :5173)"] -->|dev proxy /api & /ws| SRV_SRC["packages/server (:4173)"]
-    SRV_SRC -->|prod static PADAI_WEB_DIST| WEB_DIST["packages/web/dist/"]
-    WEB_TYPES["packages/web/src/types/padai.ts"] -.->|manual contract mirror| SRV_SCHEMA["packages/server/src/{db/schema.ts,services/orchestrator.ts}"]
-```
+<SvgDiagram
+  src="/diagrams/02-monorepo-architecture.svg"
+  alt="PadAI Monorepo மற்றும் WebSocket கட்டமைப்பு"
+  caption="bin/padai.mjs, @padai/web, @padai/server, SQLite & Vault, Target Repo FS, மற்றும் AI Providers இடையேயான கட்டமைப்பு"
+  aspectRatio="960 / 560"
+/>
 
 > [!IMPORTANT]
 > **Workspace Isolation Rule:** `packages/web` மற்றும் `packages/server` இடையே நேரடி relative imports (`../../server/...`) ஒருபோதும் இருக்கக் கூடாது. `pnpm check:boundaries` இதைச் சரிபார்க்கிறது.

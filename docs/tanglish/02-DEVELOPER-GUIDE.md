@@ -60,44 +60,12 @@ pnpm verify:agent
 
 Indha diagram `@padai/web`, `@padai/server`, SQLite, BYOK Vault, and target repository-ku naduvula data epdi flow aagudhu-nu kaatudhu:
 
-```mermaid
-flowchart TB
-    subgraph Client ["@padai/web (Vite :5173 dev / Static dist prod)"]
-        UI["React 19 + Tailwind v4 Pages"]
-        Store["Zustand (useAppStore: 4 Themes, Modals, Layout)"]
-        RQ["TanStack Query + api.ts"]
-        WSClient["WebSocket Clients (/ws & /ws/terminal)"]
-    end
-
-    subgraph Server ["@padai/server (Hono + Node HTTP :4173)"]
-        App["app.ts (createApp + REST Routers)"]
-        Upgrade["index.ts (WS Upgrade Router)"]
-        Orch["services/orchestrator.ts (streamText maxSteps:6)"]
-        FS["services/workspace-fs.ts (resolveSafeWorkspacePath + chokidar)"]
-        Vault["services/crypto.ts + ai-providers.ts"]
-        Term["services/terminal.ts (spawn powershell / sh)"]
-    end
-
-    subgraph Storage ["Local Persistence & Target Repo"]
-        DB[("SQLite (~/.padai/padai.db)")]
-        Key[("~/.padai/.secret.key")]
-        Repo[("Target Git Repo FS")]
-    end
-
-    UI --> RQ -->|"HTTP /api/*"| App
-    UI --> WSClient <-->|"WS /ws & /ws/terminal"| Upgrade
-    App --> Orch
-    App --> FS
-    App --> Vault
-    Orch --> Vault
-    Orch --> FS
-    Upgrade --> Term
-    Vault <--> Key
-    App <--> DB
-    Orch <--> DB
-    FS <--> Repo
-    Term <--> Repo
-```
+<SvgDiagram
+  src="/diagrams/02-monorepo-architecture.svg"
+  alt="PadAI Monorepo matrum WebSocket End-to-End Architecture"
+  caption="End-to-end architecture: bin/padai.mjs, @padai/web (:5173/:4173), @padai/server, SQLite & Vault, Target Repo FS, matrum AI Providers"
+  aspectRatio="960 / 560"
+/>
 
 ---
 

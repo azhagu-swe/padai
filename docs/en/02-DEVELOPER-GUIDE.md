@@ -42,6 +42,13 @@ pnpm verify:agent --all
 > [!IMPORTANT]
 > Never run `vite` (`pnpm dev:web`) alone without `@padai/server`. In development, `packages/web/vite.config.mjs` proxies `/api` and `/ws` to `127.0.0.1:4173`; without the backend running, API calls fail with `500 ECONNREFUSED`.
 
+<SvgDiagram
+  src="/diagrams/02-monorepo-architecture.svg"
+  alt="PadAI Monorepo and WebSocket Architecture"
+  caption="Monorepo boundaries across bin/padai.mjs, @padai/web (:5173/:4173), @padai/server, SQLite & Vault, Target Repo FS, and AI Providers"
+  aspectRatio="960 / 560"
+/>
+
 ---
 
 ## 2. Backend Architecture (`@padai/server`)

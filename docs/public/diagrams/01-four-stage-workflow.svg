@@ -1,0 +1,70 @@
+<svg viewBox="0 0 960 540" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="wf-title wf-desc">
+  <title id="wf-title">PadAI 4-Stage Local Workspace Workflow</title>
+  <desc id="wf-desc">Four-stage progression from Stage 1 Workspace Initialize and Stage 2 Scan &amp; Squad Setup to Stage 3 BYOK Vault (or Skip BYOK) and Stage 4 Command Center.</desc>
+
+  <defs>
+    <marker id="wf-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--padai-svg-accent, #f59e0b)" />
+    </marker>
+    <marker id="wf-arrow-info" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--padai-svg-info, #38bdf8)" />
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="540" rx="18" fill="var(--padai-svg-canvas, #0a0e17)" />
+
+  <!-- Stage 1 -->
+  <g>
+    <rect x="56" y="64" width="380" height="172" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" />
+    <rect x="82" y="90" width="92" height="26" rx="6" fill="var(--padai-svg-elevated, #161f33)" />
+    <text x="96" y="108" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">STAGE 1</text>
+    <text x="82" y="144" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Initialize Workspace</text>
+    <text x="82" y="172" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Route: /workspace</text>
+    <text x="82" y="196" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Open local folder or live git clone</text>
+  </g>
+
+  <!-- Stage 2 -->
+  <g>
+    <rect x="524" y="64" width="380" height="172" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-stroke, #1e293b)" stroke-width="2" />
+    <rect x="550" y="90" width="92" height="26" rx="6" fill="var(--padai-svg-elevated, #161f33)" />
+    <text x="564" y="108" fill="var(--padai-svg-info, #38bdf8)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">STAGE 2</text>
+    <text x="550" y="144" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Scan &amp; Assemble Squad</text>
+    <text x="550" y="172" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Route: /workspace/:id/setup</text>
+    <text x="550" y="196" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Existing stack scan or Greenfield docs</text>
+  </g>
+
+  <!-- Stage 3 -->
+  <g>
+    <rect x="524" y="316" width="380" height="172" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-stroke, #1e293b)" stroke-width="2" />
+    <rect x="550" y="342" width="92" height="26" rx="6" fill="var(--padai-svg-elevated, #161f33)" />
+    <text x="564" y="360" fill="var(--padai-svg-success, #34d399)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">STAGE 3</text>
+    <text x="550" y="396" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">BYOK Credentials Vault</text>
+    <text x="550" y="424" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Route: /workspace/:id/byok or /keys</text>
+    <text x="550" y="448" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">AES-256-GCM Claude, Gemini, OpenAI, Ollama</text>
+  </g>
+
+  <!-- Stage 4 -->
+  <g>
+    <rect x="56" y="316" width="380" height="172" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" />
+    <rect x="82" y="342" width="92" height="26" rx="6" fill="var(--padai-svg-elevated, #161f33)" />
+    <text x="96" y="360" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">STAGE 4</text>
+    <text x="82" y="396" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Command Center</text>
+    <text x="82" y="424" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Route: /workspace/:id</text>
+    <text x="82" y="448" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Squad chat, DiffCard, TerminalCard &amp; Shell</text>
+  </g>
+
+  <!-- Connectors -->
+  <line x1="436" y1="150" x2="516" y2="150" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#wf-arrow-accent)" />
+  <text x="480" y="136" text-anchor="middle" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Scan</text>
+
+  <line x1="714" y1="236" x2="714" y2="308" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#wf-arrow-accent)" />
+  <text x="730" y="280" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Add Keys</text>
+
+  <line x1="524" y1="414" x2="444" y2="414" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#wf-arrow-accent)" />
+  <text x="480" y="438" text-anchor="middle" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Launch</text>
+
+  <!-- Skip BYOK bypass -->
+  <path d="M 524 202 L 480 202 L 480 356 L 444 356" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#wf-arrow-info)" />
+  <rect x="424" y="264" width="112" height="28" rx="8" fill="var(--padai-svg-elevated, #161f33)" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="1.5" />
+  <text x="480" y="283" text-anchor="middle" fill="var(--padai-svg-info, #38bdf8)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600">Skip ($0)</text>
+</svg>

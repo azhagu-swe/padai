@@ -113,6 +113,13 @@ Vault-la key illana, server automatic-aa environment variables check pannum:
    - Server oru quick `"Reply with OK."` test call (max 5 tokens) panni key valid-aa-nu check pannum.
    - Ollama use panringa na, **Fetch Models** button click panni local-la installed models-a auto-load pannikalam.
 
+<SvgDiagram
+  src="/diagrams/03-byok-vault-flow.svg"
+  alt="PadAI AES-256-GCM BYOK Vault matrum Offline Assist flow"
+  caption="BYOK Vault encryption (~/.padai/.secret.key + AES-256-GCM) matrum $0 Offline Workspace Assist fallback"
+  aspectRatio="960 / 540"
+/>
+
 ---
 
 ## 4. Workspace Onboarding & Setup (`/workspace`)
@@ -122,6 +129,13 @@ Vault-la key illana, server automatic-aa environment variables check pannum:
 Workspace Init page (`/workspace`) rendu vazhi-la unga project-a PadAI kooda connect pannum:
 - **Open Local Folder (`mode: "local"`):** Already disk-la irukkira folder path-a browse panni select pannalam (`/api/workspaces/browse-dirs` Windows drives + directories list pannum).
 - **Clone Git Repo (`mode: "clone"`):** Git URL kudutha `simple-git` repo-va clone pannum, progress WebSocket (`clone:progress`) vazhiya live-aa UI-la kaatum.
+
+<SvgDiagram
+  src="/diagrams/01-four-stage-workflow.svg"
+  alt="PadAI 4-Stage Local Workspace Workflow"
+  caption="4-Stage Workflow: Initialize → Scan & Squad → BYOK Vault (or Skip $0) → Command Center"
+  aspectRatio="960 / 540"
+/>
 
 Once folder open aana udane PadAI automatic-aa **Dual-Mode Workspace Bootstrapper** (`POST /api/workspaces/:id/scan`) run panni `.git`, `.DS_Store`, `Thumbs.db`, `.padai`, `.gitignore`, `.aiignore` skip panni folder state check pannum, `chokidar` file watcher start pannum, and repository-ku etha maari mode choose pannum.
 
@@ -181,6 +195,13 @@ Agent `propose_file_edit` tool call panna oru interactive **DiffCard** render aa
 - **Line Counters:** Green `+N` / Red `-N` counts immediate-aa theriyum.
 - **Copy Diff:** Oru click-la unified diff-a clipboard-ku copy pannalam.
 - **Accept / Reject:** `Accept` click panna `POST /api/workspaces/:id/artifacts/diff` file-a safe-aa write pannum; `chokidar` immediate-aa `fs:changed` event anuppi File Tree-a refresh pannum.
+
+<SvgDiagram
+  src="/diagrams/04-safety-gates.svg"
+  alt="PadAI DiffCard matrum TerminalCard Safety Gates"
+  caption="Ask vs. Auto-Apply mode-la DiffCard matrum TerminalCard approval gates epdi work aagudhu"
+  aspectRatio="960 / 560"
+/>
 
 ### C. `TerminalCard` & Live Interactive Terminal
 

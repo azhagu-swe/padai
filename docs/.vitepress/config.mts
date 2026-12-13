@@ -14,10 +14,16 @@ const CHAPTER_SLUGS = [
 
 const EN_SIDEBAR = [
   {
-    text: 'Documentation',
+    text: 'Getting Started & Guides',
     items: [
+      { text: 'Overview', link: '/en/' },
       { text: '01. User Guide', link: '/en/01-USER-GUIDE' },
       { text: '02. Developer Guide', link: '/en/02-DEVELOPER-GUIDE' },
+    ],
+  },
+  {
+    text: 'Reference & Operations',
+    items: [
       { text: '03. API & Data Reference', link: '/en/03-API-AND-DATA-REFERENCE' },
       { text: '04. Contributing & Troubleshooting', link: '/en/04-CONTRIBUTING-AND-TROUBLESHOOTING' },
     ],
@@ -26,10 +32,16 @@ const EN_SIDEBAR = [
 
 const TANGLISH_SIDEBAR = [
   {
-    text: 'Documentation (Tanglish)',
+    text: 'Getting Started & Guides',
     items: [
+      { text: 'Overview', link: '/tanglish/' },
       { text: '01. User Guide', link: '/tanglish/01-USER-GUIDE' },
       { text: '02. Developer Guide', link: '/tanglish/02-DEVELOPER-GUIDE' },
+    ],
+  },
+  {
+    text: 'Reference & Operations',
+    items: [
       { text: '03. API & Data Reference', link: '/tanglish/03-API-AND-DATA-REFERENCE' },
       { text: '04. Contributing & Troubleshooting', link: '/tanglish/04-CONTRIBUTING-AND-TROUBLESHOOTING' },
     ],
@@ -38,10 +50,16 @@ const TANGLISH_SIDEBAR = [
 
 const TA_SIDEBAR = [
   {
-    text: 'ஆவணங்கள் (தமிழ்)',
+    text: 'தொடக்கம் & கையேடுகள்',
     items: [
+      { text: 'முகப்பு (Overview)', link: '/ta/' },
       { text: '01. பயனர் கையேடு', link: '/ta/01-USER-GUIDE' },
       { text: '02. Developer வழிகாட்டி', link: '/ta/02-DEVELOPER-GUIDE' },
+    ],
+  },
+  {
+    text: 'குறிப்பு & பங்களிப்பு',
+    items: [
       { text: '03. API & Data குறிப்பு', link: '/ta/03-API-AND-DATA-REFERENCE' },
       { text: '04. பங்களிப்பு & சிக்கல் தீர்வு', link: '/ta/04-CONTRIBUTING-AND-TROUBLESHOOTING' },
     ],
@@ -143,9 +161,14 @@ export default withMermaid(
             { text: 'User Guide', link: '/en/01-USER-GUIDE' },
             { text: 'Developer', link: '/en/02-DEVELOPER-GUIDE' },
             { text: 'API & Data', link: '/en/03-API-AND-DATA-REFERENCE' },
-            { text: 'Troubleshooting', link: '/en/04-CONTRIBUTING-AND-TROUBLESHOOTING' },
+            { text: 'FAQ', link: '/en/04-CONTRIBUTING-AND-TROUBLESHOOTING' },
           ],
           sidebar: { '/en/': EN_SIDEBAR },
+          outline: { level: [2, 3], label: 'On this page' },
+          docFooter: { prev: 'Previous', next: 'Next' },
+          returnToTopLabel: 'Return to top',
+          sidebarMenuLabel: 'Menu',
+          langMenuLabel: 'Language',
         },
       },
       tanglish: {
@@ -157,9 +180,14 @@ export default withMermaid(
             { text: 'User Guide', link: '/tanglish/01-USER-GUIDE' },
             { text: 'Developer', link: '/tanglish/02-DEVELOPER-GUIDE' },
             { text: 'API & Data', link: '/tanglish/03-API-AND-DATA-REFERENCE' },
-            { text: 'Troubleshooting', link: '/tanglish/04-CONTRIBUTING-AND-TROUBLESHOOTING' },
+            { text: 'FAQ', link: '/tanglish/04-CONTRIBUTING-AND-TROUBLESHOOTING' },
           ],
           sidebar: { '/tanglish/': TANGLISH_SIDEBAR },
+          outline: { level: [2, 3], label: 'Indha Page-la' },
+          docFooter: { prev: 'Munthayadhu', next: 'Aduthadhu' },
+          returnToTopLabel: 'Mela Poga',
+          sidebarMenuLabel: 'Menu',
+          langMenuLabel: 'Language',
         },
       },
       ta: {
@@ -171,11 +199,14 @@ export default withMermaid(
             { text: 'பயனர் கையேடு', link: '/ta/01-USER-GUIDE' },
             { text: 'Developer', link: '/ta/02-DEVELOPER-GUIDE' },
             { text: 'API குறிப்பு', link: '/ta/03-API-AND-DATA-REFERENCE' },
-            { text: 'சிக்கல் தீர்வு', link: '/ta/04-CONTRIBUTING-AND-TROUBLESHOOTING' },
+            { text: 'FAQ', link: '/ta/04-CONTRIBUTING-AND-TROUBLESHOOTING' },
           ],
           sidebar: { '/ta/': TA_SIDEBAR },
-          outline: { label: 'இந்தப் பக்கத்தில்' },
+          outline: { level: [2, 3], label: 'இந்தப் பக்கத்தில்' },
           docFooter: { prev: 'முந்தையது', next: 'அடுத்தது' },
+          returnToTopLabel: 'மேலே செல்',
+          sidebarMenuLabel: 'பட்டியல்',
+          langMenuLabel: 'மொழி',
         },
       },
     },
@@ -193,6 +224,11 @@ export default withMermaid(
         '/tanglish/': TANGLISH_SIDEBAR,
         '/ta/': TA_SIDEBAR,
       },
+      outline: { level: [2, 3], label: 'On this page' },
+      docFooter: { prev: 'Previous', next: 'Next' },
+      returnToTopLabel: 'Return to top',
+      sidebarMenuLabel: 'Menu',
+      langMenuLabel: 'Language',
       search: {
         provider: 'local',
       },

@@ -34,6 +34,20 @@ html[data-padai-theme='light'] {
   --vp-code-block-bg: #ffffff;
   --vp-code-bg: rgba(15, 23, 42, 0.06);
 
+  /* Custom Blocks */
+  --vp-custom-block-info-bg: #eff6ff;
+  --vp-custom-block-info-border: #93c5fd;
+  --vp-custom-block-info-text: #1e3a8a;
+  --vp-custom-block-tip-bg: #ecfdf5;
+  --vp-custom-block-tip-border: #6ee7b7;
+  --vp-custom-block-tip-text: #065f46;
+  --vp-custom-block-warning-bg: #fffbeb;
+  --vp-custom-block-warning-border: #fcd34d;
+  --vp-custom-block-warning-text: #92400e;
+  --vp-custom-block-danger-bg: #fff1f2;
+  --vp-custom-block-danger-border: #fda4af;
+  --vp-custom-block-danger-text: #9f1239;
+
   /* SVG Diagram Tokens */
   --padai-svg-canvas: #f8fafc;
   --padai-svg-card: #ffffff;
@@ -71,7 +85,21 @@ html[data-padai-theme='paper'] {
   --vp-button-brand-text: var(--padai-on-gold);
   --vp-button-brand-hover-text: var(--padai-on-gold);
   --vp-code-block-bg: #fcf9f2;
-  --vp-code-bg: rgba(36, 30, 24, 0.07);
+  --vp-code-bg: rgba(36, 30, 24, 0.08);
+
+  /* Custom Blocks */
+  --vp-custom-block-info-bg: #eef2ff;
+  --vp-custom-block-info-border: #a5b4fc;
+  --vp-custom-block-info-text: #1e3a8a;
+  --vp-custom-block-tip-bg: #edf7f0;
+  --vp-custom-block-tip-border: #86efac;
+  --vp-custom-block-tip-text: #14532d;
+  --vp-custom-block-warning-bg: #fbf3df;
+  --vp-custom-block-warning-border: #e5b869;
+  --vp-custom-block-warning-text: #78350f;
+  --vp-custom-block-danger-bg: #fbeaea;
+  --vp-custom-block-danger-border: #f0a4a4;
+  --vp-custom-block-danger-text: #991b1b;
 
   /* SVG Diagram Tokens */
   --padai-svg-canvas: #f3ede2;
@@ -111,7 +139,21 @@ html[data-padai-theme='dark'] {
   --vp-button-brand-text: var(--padai-on-gold);
   --vp-button-brand-hover-text: var(--padai-on-gold);
   --vp-code-block-bg: #070a11;
-  --vp-code-bg: rgba(248, 250, 252, 0.08);
+  --vp-code-bg: rgba(248, 250, 252, 0.09);
+
+  /* Custom Blocks */
+  --vp-custom-block-info-bg: rgba(56, 189, 248, 0.1);
+  --vp-custom-block-info-border: rgba(56, 189, 248, 0.35);
+  --vp-custom-block-info-text: #bae6fd;
+  --vp-custom-block-tip-bg: rgba(52, 211, 153, 0.1);
+  --vp-custom-block-tip-border: rgba(52, 211, 153, 0.35);
+  --vp-custom-block-tip-text: #a7f3d0;
+  --vp-custom-block-warning-bg: rgba(245, 158, 11, 0.12);
+  --vp-custom-block-warning-border: rgba(245, 158, 11, 0.4);
+  --vp-custom-block-warning-text: #fde68a;
+  --vp-custom-block-danger-bg: rgba(251, 113, 133, 0.12);
+  --vp-custom-block-danger-border: rgba(251, 113, 133, 0.4);
+  --vp-custom-block-danger-text: #fecdd3;
 
   /* SVG Diagram Tokens */
   --padai-svg-canvas: #0a0e17;
@@ -150,7 +192,21 @@ html[data-padai-theme='abyss'] {
   --vp-button-brand-text: var(--padai-on-gold);
   --vp-button-brand-hover-text: var(--padai-on-gold);
   --vp-code-block-bg: #03050f;
-  --vp-code-bg: rgba(226, 232, 240, 0.08);
+  --vp-code-bg: rgba(226, 232, 240, 0.09);
+
+  /* Custom Blocks */
+  --vp-custom-block-info-bg: rgba(96, 165, 250, 0.11);
+  --vp-custom-block-info-border: rgba(96, 165, 250, 0.36);
+  --vp-custom-block-info-text: #bfdbfe;
+  --vp-custom-block-tip-bg: rgba(45, 212, 191, 0.11);
+  --vp-custom-block-tip-border: rgba(45, 212, 191, 0.36);
+  --vp-custom-block-tip-text: #99f6e4;
+  --vp-custom-block-warning-bg: rgba(251, 191, 36, 0.12);
+  --vp-custom-block-warning-border: rgba(251, 191, 36, 0.38);
+  --vp-custom-block-warning-text: #fde68a;
+  --vp-custom-block-danger-bg: rgba(251, 113, 133, 0.12);
+  --vp-custom-block-danger-border: rgba(251, 113, 133, 0.4);
+  --vp-custom-block-danger-text: #fecdd3;
 
   /* SVG Diagram Tokens */
   --padai-svg-canvas: #050816;
@@ -164,6 +220,14 @@ html[data-padai-theme='abyss'] {
   --padai-svg-success: #2dd4bf;
 }
 
+/* Mobile & Viewport Overflow Protection (clip preserves sticky positioning) */
+html,
+body,
+.Layout {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 /* Display typography */
 .vp-doc h1,
 .vp-doc h2,
@@ -172,11 +236,96 @@ html[data-padai-theme='abyss'] {
   font-family: var(--padai-font-display);
 }
 
-/* Tamil script protection: prevent ascender/descender clipping */
-html[lang^='ta'] .vp-doc p,
-html[lang^='ta'] .vp-doc li,
-html[lang^='ta'] .vp-doc td {
-  line-height: 1.72;
+.vp-doc h1 {
+  font-size: clamp(1.65rem, 2.5vw + 1rem, 2.25rem);
+  line-height: 1.3;
+}
+
+.vp-doc h2 {
+  font-size: clamp(1.3rem, 1.5vw + 0.9rem, 1.65rem);
+  line-height: 1.38;
+}
+
+/* Tamil & Tanglish script protection: prevent uyirmei diacritic clipping */
+html[lang='ta-IN'] .vp-doc p,
+html[lang='ta-IN'] .vp-doc li,
+html[lang='ta-IN'] .vp-doc td,
+html[lang='ta-Latn'] .vp-doc p,
+html[lang='ta-Latn'] .vp-doc li {
+  line-height: 1.75;
+}
+
+html[lang='ta-IN'] .vp-doc h1,
+html[lang='ta-IN'] .vp-doc h2,
+html[lang='ta-IN'] .vp-doc h3 {
+  line-height: 1.45;
+}
+
+/* Medium viewport (768px-1120px) header collision prevention */
+@media (min-width: 768px) and (max-width: 1120px) {
+  .VPNavBarMenuLink,
+  .VPNavBarMenuGroup .button {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    font-size: 13px !important;
+  }
+
+  .VPNavBarTranslations {
+    padding-left: 4px !important;
+  }
+}
+
+/* Inline code pill polish */
+.vp-doc :not(pre) > code {
+  border: 1px solid var(--vp-c-divider);
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 0.875em;
+}
+
+/* Callout containers */
+.vp-doc .custom-block {
+  border-width: 1px;
+  border-left-width: 4px;
+  border-radius: 10px;
+}
+
+/* Wide Markdown tables & code blocks horizontal scroll on phones */
+.vp-doc table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.vp-doc div[class*='language-'],
+.mermaid {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.vp-doc table::-webkit-scrollbar,
+.vp-doc div[class*='language-']::-webkit-scrollbar,
+.mermaid::-webkit-scrollbar {
+  height: 6px;
+}
+
+.vp-doc table::-webkit-scrollbar-thumb,
+.vp-doc div[class*='language-']::-webkit-scrollbar-thumb,
+.mermaid::-webkit-scrollbar-thumb {
+  background: var(--vp-c-border);
+  border-radius: 999px;
+}
+
+/* Mermaid container alignment with 4-theme surface tokens */
+.mermaid {
+  margin: 1.25rem 0;
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--vp-c-border);
+  background: var(--padai-svg-canvas);
 }
 
 /* Accessibility: visible focus ring */
@@ -195,14 +344,4 @@ html[lang^='ta'] .vp-doc td {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* Mermaid container alignment with 4-theme surface tokens */
-.mermaid {
-  margin: 1.25rem 0;
-  padding: 1rem;
-  border-radius: 12px;
-  border: 1px solid var(--vp-c-border);
-  background: var(--padai-svg-canvas);
-  overflow-x: auto;
 }

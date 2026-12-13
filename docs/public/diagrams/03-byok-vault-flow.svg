@@ -1,0 +1,72 @@
+<svg viewBox="0 0 960 540" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="vault-title vault-desc">
+  <title id="vault-title">PadAI AES-256-GCM BYOK Vault and Offline Assist Flow</title>
+  <desc id="vault-desc">How API keys are encrypted with AES-256-GCM using ~/.padai/.secret.key, stored in byok_keys, and resolved per agent with Offline Workspace Assist fallback.</desc>
+
+  <defs>
+    <marker id="vault-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--padai-svg-accent, #f59e0b)" />
+    </marker>
+    <marker id="vault-arrow-info" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--padai-svg-info, #38bdf8)" />
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="540" rx="18" fill="var(--padai-svg-canvas, #0a0e17)" />
+
+  <!-- Top 1: Input -->
+  <g>
+    <rect x="44" y="48" width="252" height="148" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-stroke, #1e293b)" stroke-width="2" />
+    <text x="68" y="84" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">1. CREDENTIAL INPUT</text>
+    <text x="68" y="114" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">BYOK UI or Env Vars</text>
+    <text x="68" y="144" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">POST /api/byok (Verify &amp; Save)</text>
+    <text x="68" y="168" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">or ANTHROPIC / GEMINI / OPENAI</text>
+  </g>
+
+  <!-- Top 2: AES-256-GCM -->
+  <g>
+    <rect x="354" y="48" width="252" height="148" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" />
+    <text x="378" y="84" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">2. LOCAL ENCRYPTION</text>
+    <text x="378" y="114" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">AES-256-GCM Cipher</text>
+    <text x="378" y="144" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">32-byte ~/.padai/.secret.key</text>
+    <text x="378" y="168" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">12-byte random IV + auth tag</text>
+  </g>
+
+  <!-- Top 3: SQLite Table -->
+  <g>
+    <rect x="664" y="48" width="252" height="148" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-stroke, #1e293b)" stroke-width="2" />
+    <text x="688" y="84" fill="var(--padai-svg-success, #34d399)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">3. PERSISTED VAULT</text>
+    <text x="688" y="114" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">byok_keys Table</text>
+    <text x="688" y="144" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Stored in ~/.padai/padai.db</text>
+    <text x="688" y="168" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Masked in UI: sk-ant••••3456</text>
+  </g>
+
+  <!-- Middle: Model Resolver -->
+  <g>
+    <rect x="270" y="248" width="420" height="96" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" />
+    <text x="480" y="286" text-anchor="middle" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">4. resolveAgentModel() Priority Chain</text>
+    <text x="480" y="316" text-anchor="middle" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Workspace Override → Agent Default → Vault → Env Fallback</text>
+  </g>
+
+  <!-- Bottom Left: Cloud / Ollama -->
+  <g>
+    <rect x="44" y="396" width="388" height="108" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" />
+    <text x="70" y="432" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">KEY PRESENT</text>
+    <text x="70" y="460" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Live LLM Streaming (Vercel AI SDK)</text>
+    <text x="70" y="484" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Claude • Gemini • OpenAI • Local Ollama</text>
+  </g>
+
+  <!-- Bottom Right: Offline Assist -->
+  <g>
+    <rect x="528" y="396" width="388" height="108" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" />
+    <text x="554" y="432" fill="var(--padai-svg-info, #38bdf8)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">NO KEY CONFIGURED ($0 MODE)</text>
+    <text x="554" y="460" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Offline Workspace Assist</text>
+    <text x="554" y="484" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Deterministic repo scan + Diff/Terminal samples</text>
+  </g>
+
+  <!-- Connectors -->
+  <line x1="296" y1="122" x2="346" y2="122" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#vault-arrow-accent)" />
+  <line x1="606" y1="122" x2="656" y2="122" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#vault-arrow-accent)" />
+  <path d="M 790 196 L 790 296 L 698 296" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" marker-end="url(#vault-arrow-info)" />
+  <path d="M 380 344 L 380 370 L 238 370 L 238 388" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#vault-arrow-accent)" />
+  <path d="M 580 344 L 580 370 L 722 370 L 722 388" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" marker-end="url(#vault-arrow-info)" />
+</svg>

@@ -35,8 +35,8 @@ features:
 ---
 
 <SvgDiagram
-  src="/diagrams/padai-architecture.svg"
-  alt="PadAI local-first architecture diagram"
-  caption="PadAI (படை) Local-First Architecture"
-  aspectRatio="920 / 340"
+  src="/diagrams/02-monorepo-architecture.svg"
+  alt="PadAI monorepo and WebSocket architecture diagram"
+  caption="PadAI (படை) Local-First Monorepo Architecture"
+  aspectRatio="960 / 560"
 />

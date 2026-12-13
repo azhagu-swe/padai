@@ -1,0 +1,83 @@
+<svg viewBox="0 0 960 560" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">PadAI Monorepo and WebSocket Architecture</title>
+  <desc id="arch-desc">Six-node architecture diagram showing bin/padai.mjs CLI, @padai/web SPA, @padai/server Hono API and WebSocket hub, SQLite and BYOK Vault, Target Repo FS, and AI Providers.</desc>
+
+  <defs>
+    <marker id="arch-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--padai-svg-accent, #f59e0b)" />
+    </marker>
+    <marker id="arch-arrow-info" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--padai-svg-info, #38bdf8)" />
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="560" rx="18" fill="var(--padai-svg-canvas, #0a0e17)" />
+
+  <!-- CLI Entrypoint -->
+  <g>
+    <rect x="40" y="48" width="248" height="128" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-stroke, #1e293b)" stroke-width="2" />
+    <text x="66" y="84" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">CLI LAUNCHER</text>
+    <text x="66" y="112" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">bin/padai.mjs</text>
+    <text x="66" y="140" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Loads compiled dist/ (:4173)</text>
+  </g>
+
+  <!-- Web SPA -->
+  <g>
+    <rect x="40" y="252" width="248" height="224" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" />
+    <text x="66" y="288" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">FRONTEND SPA</text>
+    <text x="66" y="318" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">@padai/web</text>
+    <text x="66" y="350" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">React 19 • Vite • Tailwind v4</text>
+    <text x="66" y="376" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Zustand + TanStack Query</text>
+    <text x="66" y="402" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">DiffCard, TerminalCard, xterm</text>
+    <text x="66" y="436" fill="var(--padai-svg-success, #34d399)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600">EN • தமிழ் • Tanglish UI</text>
+  </g>
+
+  <!-- Backend Server -->
+  <g>
+    <rect x="356" y="148" width="248" height="264" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" />
+    <text x="382" y="186" fill="var(--padai-svg-info, #38bdf8)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700">LOCAL SERVER</text>
+    <text x="382" y="216" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">@padai/server</text>
+    <text x="382" y="250" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Hono REST API (/api/*)</text>
+    <text x="382" y="276" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">WS Hub (/ws) &amp; Shell (/ws/terminal)</text>
+    <text x="382" y="302" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Squad Orchestrator (max 3/turn)</text>
+    <text x="382" y="328" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Scanner &amp; Greenfield Blueprint</text>
+    <text x="382" y="368" fill="var(--padai-svg-accent, #f59e0b)" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="600">Port :4173 • Strict Boundaries</text>
+  </g>
+
+  <!-- Right 1: SQLite + Vault -->
+  <g>
+    <rect x="672" y="40" width="248" height="128" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-stroke, #1e293b)" stroke-width="2" />
+    <text x="698" y="76" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">SQLite &amp; Vault</text>
+    <text x="698" y="106" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">~/.padai/padai.db (WAL)</text>
+    <text x="698" y="132" fill="var(--padai-svg-success, #34d399)" font-family="system-ui, -apple-system, sans-serif" font-size="13">AES-256-GCM (.secret.key)</text>
+  </g>
+
+  <!-- Right 2: Target Repo FS -->
+  <g>
+    <rect x="672" y="216" width="248" height="128" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-stroke, #1e293b)" stroke-width="2" />
+    <text x="698" y="252" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Target Repo FS</text>
+    <text x="698" y="282" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">resolveSafeWorkspacePath</text>
+    <text x="698" y="308" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">chokidar + simple-git + Shell</text>
+  </g>
+
+  <!-- Right 3: AI Providers -->
+  <g>
+    <rect x="672" y="392" width="248" height="128" rx="14" fill="var(--padai-svg-card, #111827)" stroke="var(--padai-svg-stroke, #1e293b)" stroke-width="2" />
+    <text x="698" y="428" fill="var(--padai-svg-text, #f8fafc)" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">AI Providers</text>
+    <text x="698" y="458" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Claude • Gemini • OpenAI</text>
+    <text x="698" y="484" fill="var(--padai-svg-info, #38bdf8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">Local Ollama / Offline Assist</text>
+  </g>
+
+  <!-- Connectors -->
+  <path d="M 288 112 L 322 112 L 322 200 L 348 200" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#arch-arrow-accent)" />
+
+  <line x1="288" y1="322" x2="348" y2="322" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#arch-arrow-accent)" />
+  <text x="318" y="310" text-anchor="middle" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">/api</text>
+
+  <line x1="356" y1="376" x2="296" y2="376" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" marker-end="url(#arch-arrow-info)" />
+  <text x="326" y="398" text-anchor="middle" fill="var(--padai-svg-muted, #94a3b8)" font-family="system-ui, -apple-system, sans-serif" font-size="13">/ws</text>
+
+  <path d="M 604 204 C 636 204, 636 104, 664 104" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#arch-arrow-accent)" />
+  <line x1="604" y1="280" x2="664" y2="280" stroke="var(--padai-svg-accent, #f59e0b)" stroke-width="2" marker-end="url(#arch-arrow-accent)" />
+  <path d="M 604 356 C 636 356, 636 456, 664 456" stroke="var(--padai-svg-info, #38bdf8)" stroke-width="2" marker-end="url(#arch-arrow-info)" />
+</svg>
