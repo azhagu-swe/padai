@@ -208,6 +208,13 @@ export const ta: TranslationDictionary = {
     setupRescanBtn: 'Repo-ஐ மீண்டும் Scan செய்',
     setupCustomAgentBtn: 'புதிய Agent உருவாக்கு',
     setupDetectedStack: 'கண்டறியப்பட்ட Tech Stack',
+    setupExistingCreateCta: 'தேர்ந்தெடுத்த Agents-ஐ உருவாக்கி Command Center செல்லவும்',
+    setupGreenfieldBanner:
+      'புதிய workspace கண்டறியப்பட்டது — உங்கள் project blueprint மற்றும் starter squad-ஐ உருவாக்குவோம்.',
+    setupGreenfieldApproveCta: 'ஆவணங்களை அங்கீகரித்து Workspace தொடங்கு',
+    setupGenerateBlueprintBtn: 'Blueprint உருவாக்கு',
+    setupConfigureByokBtn: 'AI Keys (BYOK) அமைக்கவும்',
+    setupEditPromptBtn: 'Prompt திருத்து',
   },
   errors: {
     unableToLoadData: 'தரவை ஏற்ற முடியவில்லை',

@@ -110,7 +110,9 @@ pnpm dev
 2. இரண்டு வழிகளில் ஒன்றைத் தேர்ந்தெடுக்கலாம்:
    - **Local Folder (`local`):** **Browse Directories** மூலம் கணினியில் உள்ள folder-ஐத் தேர்வு செய்யவும்.
    - **Git Clone (`clone`):** Git URL மற்றும் Target path கொடுத்தால், `clone:progress`, `clone:done`, `clone:error` events மூலம் live progress உடன் clone செய்யப்படும்.
-3. Workspace உருவாக்கப்பட்டதும் `/workspace/:id/setup` பக்கத்தில் உங்கள் **Squad Agents**, **Skills**, மற்றும் **Safety Mode** (`ask` அல்லது `auto`) ஆகியவற்றைத் தேர்வு செய்து Command Center-க்குச் செல்லலாம்.
+3. Workspace உருவாக்கப்பட்டதும் `/workspace/:id/setup` (**Dual-Mode Workspace Bootstrapper**, `POST /api/workspaces/:id/scan`) கோப்புகளைப் பகுப்பாய்வு செய்து இரண்டு முறைகளில் ஒன்றைத் தானாகக் காட்டும்:
+   - **Mode A — Existing Repository (`existing`):** Languages, frameworks, databases, test runners, package manager, மற்றும் `AGENTS.md`/`CLAUDE.md` ஆகியவற்றைக் கண்டறிந்து, rationale மற்றும் skills உடன் பரிந்துரைக்கப்பட்ட specialists (`Thalaivan`, `Kaval`, `Kavi UI`, `Porul API`, `Schema Guard`, `QA Sentinel`, `Release Ops`) பட்டியலைக் காட்டும். Prompt-களைத் திருத்தி **Create Selected Agents & Enter Command Center** அழுத்தலாம்.
+   - **Mode B — Greenfield Project (`greenfield`):** `.git`, `.DS_Store`, `Thumbs.db`, `.padai` தவிர பிற source/manifest கோப்புகள் இல்லையெனில், project goal மற்றும் விருப்பமான stack தகவல்களைப் பெற்று 4 அடிப்படை ஆவணங்கள் (`docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `AGENTS.md`) மற்றும் starter squad-ஐ உருவாக்கும். இவை **DiffCard** gate வழியாக நீங்கள் அங்கீகரித்த பிறகே disk-இல் எழுதப்படும்.
 
 ### Workspace Rescan
 

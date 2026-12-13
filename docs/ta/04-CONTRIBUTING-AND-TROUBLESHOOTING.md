@@ -17,7 +17,7 @@
 | நீங்கள் மாற்ற விரும்புவது | பார்க்க வேண்டிய முதன்மைக் கோப்புகள் (Canonical Anchors) |
 | :--- | :--- |
 | புதிய REST Route | `packages/server/src/routes/prompts.ts` (மாதிரி) + `packages/server/src/app.ts`-இல் mount |
-| DB Table / Column | `packages/server/src/db/schema.ts` + `packages/server/src/db/index.ts` (inline `CREATE TABLE` DDL) |
+| DB Table / Column | `packages/server/src/db/schema.ts` + `packages/server/src/db/index.ts` (inline `CREATE TABLE` DDL & `ensureColumnMigrations`) |
 | Built-in Seed Data | `packages/server/src/db/seed.ts` (`ensureSeedData`, `BUILTIN_*`) |
 | AI Provider / Model | `packages/server/src/services/ai-providers.ts` (`PROVIDER_CATALOG`) |
 | Agent Tool / Handoff | `packages/server/src/services/orchestrator.ts` (`runOrchestration`) |
@@ -83,8 +83,8 @@ if ($?) { pnpm build }
 
 ### சிக்கல் 3: புதிய DB column சேர்த்த பிறகு `no such column` error வருகிறது
 
-- **காரணம்:** `packages/server/src/db/schema.ts`-இல் மட்டும் column சேர்த்துவிட்டு, `packages/server/src/db/index.ts`-இல் உள்ள inline `CREATE TABLE` DDL-ஐ update செய்யாமல் விட்டிருக்கலாம்; அல்லது பழைய `~/.padai/padai.db` கோப்பில் அந்த column இல்லாமல் இருக்கலாம்.
-- **தீர்வு:** `db/index.ts` DDL-ஐ update செய்யவும். Development-இல் பழைய schema-வை மாற்ற வேண்டுமெனில் `~/.padai/padai.db` கோப்பை backup எடுத்து நீக்கிவிட்டு server-ஐ restart செய்யவும்.
+- **காரணம்:** `packages/server/src/db/schema.ts`-இல் மட்டும் column சேர்த்துவிட்டு, `packages/server/src/db/index.ts`-இல் உள்ள inline `CREATE TABLE` DDL மற்றும் `ensureColumnMigrations()` ஆகியவற்றை update செய்யாமல் விட்டிருக்கலாம்.
+- **தீர்வு:** `db/index.ts` DDL மற்றும் `ensureColumnMigrations()` இரண்டையும் update செய்யவும் (`PRAGMA table_info` + `ALTER TABLE ADD COLUMN` startup-இல் பழைய DB-களையும் தானாகப் புதுப்பிக்கும்).
 
 ### சிக்கல் 4: Built-in Skills / Agents / Prompts மாற்றங்கள் `pnpm db:seed` பிறகும் தெரியவில்லை
 
@@ -126,7 +126,7 @@ if ($?) { pnpm build }
 > [!NOTE]
 > கீழ்க்காணும் அம்சங்கள் `docs/ai/gotchas-and-ops.md` மற்றும் தற்போதைய codebase-இன் அடிப்படையில் எதிர்கால மேம்பாட்டிற்காகக் குறிக்கப்பட்டுள்ளன `[Needs Verification]`:
 > 1. **Shared Types Package:** `packages/web/src/types/padai.ts` மற்றும் server types-ஐ ஒரு `@padai/shared` package-ஆகப் பிரித்தல்.
-> 2. **Large File Refactoring:** `WorkspaceCommandCenter.tsx`, `orchestrator.ts`, `SkillsPage.tsx`, `AgentsPage.tsx`, `WorkspaceInitPage.tsx`, `AppShell.tsx`, `ByokPage.tsx` ஆகிய பெரிய கோப்புகளைச் சிறிய modules-ஆகப் பிரித்தல்.
+> 2. **Large File Refactoring:** `WorkspaceCommandCenter.tsx`, `orchestrator.ts`, `scanner.ts`, `SkillsPage.tsx`, `AgentsPage.tsx`, `WorkspaceInitPage.tsx`, `AppShell.tsx`, `ByokPage.tsx` ஆகிய பெரிய கோப்புகளைச் சிறிய modules-ஆகப் பிரித்தல்.
 > 3. **Terminal PTY Resize:** `node-pty` வழியாக உண்மையான terminal resize ஆதரவு சேர்த்தல்.
 > 4. **MCP Integration:** `packages/server/package.json`-இல் உள்ள `@modelcontextprotocol/sdk` dependency-ஐப் பயன்படுத்துதல் அல்லது சுத்தம் செய்தல்.
 > 5. **CI/CD & Containerization:** GitHub Actions CI workflow மற்றும் `Dockerfile` / `.env.example` சேர்த்தல்.

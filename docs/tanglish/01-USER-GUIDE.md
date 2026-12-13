@@ -123,16 +123,13 @@ Workspace Init page (`/workspace`) rendu vazhi-la unga project-a PadAI kooda con
 - **Open Local Folder (`mode: "local"`):** Already disk-la irukkira folder path-a browse panni select pannalam (`/api/workspaces/browse-dirs` Windows drives + directories list pannum).
 - **Clone Git Repo (`mode: "clone"`):** Git URL kudutha `simple-git` repo-va clone pannum, progress WebSocket (`clone:progress`) vazhiya live-aa UI-la kaatum.
 
-Once folder open aana udane PadAI automatic-aa **Repository Scan** run panni tech stack-a detect pannum, `chokidar` file watcher start pannum, and default squad agents & skills recommend pannum.
+Once folder open aana udane PadAI automatic-aa **Dual-Mode Workspace Bootstrapper** (`POST /api/workspaces/:id/scan`) run panni `.git`, `.DS_Store`, `Thumbs.db`, `.padai`, `.gitignore`, `.aiignore` skip panni folder state check pannum, `chokidar` file watcher start pannum, and repository-ku etha maari mode choose pannum.
 
 ### Practice: Workspace Configure Panradhu
 
-Workspace create aana aprom **Workspace Setup** (`/workspace/:id/setup`) page-la indha settings adjust pannalam:
-- **Squad Agents & Skills:** Indha repo-ku endha agents and skills active-aa irukkanum-nu toggle pannunga.
-- **Per-Agent Model Override:** Example-ku `Thalaivan`-ku `claude-opus-4-20250514` and `Kavi`-ku `gemini-2.5-flash` mathiri agent-wise model set pannalam.
-- **Safety Mode:**
-  - `Ask Before Editing Files` (`ask` — Default): Agent code edit propose panna **DiffCard** kaatum; neenga **Accept** panna dhaan file write aagum.
-  - `Auto-Apply` (`auto`): Agent propose panra file edits immediate-aa disk-la write aagi **accepted** badge kaatum.
+Workspace create aana aprom **Workspace Setup** (`/workspace/:id/setup`) page automatic-aa rendu mode-la onna kaatum:
+- **Mode A — Existing Repository (`existing`):** Languages, frameworks, databases, test runners, package manager, and `AGENTS.md`/`CLAUDE.md` detection badges kaatum. Recommended squad (`Thalaivan`, `Kaval`, `Kavi UI`, `Porul API`, `Schema Guard`, `QA Sentinel`, `Release Ops`) rationale + skill pills-oda varum; prompt-a edit panni **Create Selected Agents & Enter Command Center** click pannalam.
+- **Mode B — Greenfield Project (`greenfield`):** Empty/new workspace detect aana, project name, goal, preferred stack, and target audience ketkum. **Generate Blueprint** click panna 4 docs (`docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `AGENTS.md`) + starter squad generate aagum. Ovvoru file-um **DiffCard** gate-la preview aagi neenga **Approve Docs & Launch Workspace** (alladhu individual Accept/Reject) kudutha aprom dhaan disk-la write aagum.
 - **Rescan Repo:** Repo-la pudhu dependencies add panna aprom **Rescan Repo** click panna tech stack & file tree refresh aagum.
 
 > [!IMPORTANT]

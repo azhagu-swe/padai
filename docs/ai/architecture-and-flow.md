@@ -16,6 +16,12 @@
   workspaces, byok, messages  Anthropic/Google/OAI/Oll PTY powershell / sh
 ```
 
+## Stage 2 Dual-Mode Bootstrapper Trace
+
+1. **Scan (`POST /api/workspaces/:id/scan`):** `WorkspaceSetupPage.tsx` invokes `scanner.ts:scanWorkspace` (respecting `.gitignore`/`.aiignore`, ignoring `.git`, `.DS_Store`, `Thumbs.db`, `.padai`). Updates `workspaces.mode` (`existing` | `greenfield`) & `repo_profile_json`.
+2. **Mode A (`existing`, `ModeAExistingView.tsx`):** Shows `RepoProfile` badges + `SuggestedSquadGrid` (deterministic role map, optionally refined by BYOK `generateObject`). Submit calls `POST /api/workspaces/:id/bootstrap/agents` to insert workspace-scoped agents (`is_auto_generated = 1`) bound to matching `skills`.
+3. **Mode B (`greenfield`, `ModeBGreenfieldView.tsx`):** Discovery form calls `POST /api/workspaces/:id/bootstrap/greenfield` (`bootstrapper.ts:generateGreenfieldBundle`) returning 4 docs (`docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `AGENTS.md`) + starter `suggestedAgents` in memory. Approved `DiffCard` files write via `POST /api/workspaces/:id/files/apply` -> `writeWorkspaceFile`, then provision starter agents.
+
 ## Request -> Orchestration -> UI Trace
 
 1. **Chat Trigger:** `WorkspaceCommandCenter.tsx` -> `POST /api/workspaces/:id/chat` (`workspaces.ts:296`) -> returns HTTP `202`, invokes `orchestrator.ts:runOrchestration` async.
@@ -34,6 +40,7 @@
 | :--- | :--- |
 | `packages/server/src/db/schema.ts` | Inline `CREATE TABLE` DDL in `packages/server/src/db/index.ts` + `hydrate*()` in `routes/*` + `packages/web/src/types/padai.ts` |
 | `packages/server/src/db/seed.ts` | `packages/server/src/__tests__/server.test.ts` count assertions + run `pnpm db:seed` |
+| `packages/server/src/services/{scanner,bootstrapper}.ts` | `packages/web/src/types/padai.ts` + `packages/web/src/lib/api.ts` + `WorkspaceSetupPage.tsx` |
 | `packages/server/src/routes/*.ts` | `packages/web/src/lib/api.ts` + `packages/web/src/types/padai.ts` + `server.test.ts` |
 | `packages/server/src/services/ws-hub.ts` (`WsServerEvent`) | `packages/web/src/pages/WorkspaceCommandCenter.tsx` + `WorkspaceInitPage.tsx` (clone events) |
 | `MessageArtifact` in `orchestrator.ts` | `DiffCard.tsx` / `TerminalCard.tsx` / `packages/web/src/types/padai.ts` |

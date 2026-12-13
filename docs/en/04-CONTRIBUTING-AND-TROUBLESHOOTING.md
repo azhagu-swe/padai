@@ -89,8 +89,8 @@ pnpm --filter @padai/server test -- -t "BYOK"
 - **Fix:** Update or remove the specific row in `~/.padai/padai.db`, or back up and delete `~/.padai/padai.db` if resetting local test data (note: this deletes saved workspaces, chat history, and encrypted vault entries—keep `.secret.key` and re-add keys if reset).
 
 ### 5. `better-sqlite3` Native Build Issues on Node Upgrade
-- **Cause:** Switching Node.js major versions after `pnpm install` can mismatch the compiled native `.node` binary.
-- **Fix:** Run `pnpm rebuild better-sqlite3` using Node `v22+`.
+- **Cause:** Switching Node.js major versions (or using a non-LTS Node release lacking prebuilt binaries without Visual Studio C++ Build Tools) causes `better_sqlite3.node` binding errors.
+- **Fix:** Use Node.js `v22+` LTS and run `pnpm rebuild better-sqlite3` (or install Visual Studio "Desktop development with C++" workload if building from source).
 
 ---
 
@@ -102,7 +102,7 @@ The following gaps were directly observed in the repository and are tracked for 
 | :--- | :--- | :--- |
 | **Terminal Resize** | `packages/server/src/services/terminal.ts:48-50` treats `{ type: 'resize' }` as a no-op using `child_process.spawn`. | Adopt `node-pty` to forward `cols`/`rows` to native PTY sessions. |
 | **MCP Integration** | `@modelcontextprotocol/sdk` (`^1.8.0`) is listed in `packages/server/package.json`, but unused in `src/`. | Either wire MCP tool servers into `orchestrator.ts` or prune the unused dependency. |
-| **Frontend Tests** | `vitest` is in `packages/web/package.json`, with 0 test files in `packages/web/src/`. | Add React component/store unit tests (e.g., `DiffCard`, `TerminalCard`, `useAppStore`). |
+| **Frontend Tests** | `packages/web/src/__tests__/{app,i18n}.test.ts` cover store state, themes, and i18n; page/component UI tests are not yet present. | Add React component tests (e.g., `DiffCard`, `TerminalCard`, `WorkspaceSetupPage`). |
 | **CI/CD & Docker** | No `.github/workflows/` or `Dockerfile` exists in the repository root. | Add GitHub Actions (`pnpm verify:agent --all`, `pnpm build`) and multi-stage container config. |
-| **DB Migrations** | `packages/server/src/db/index.ts` uses `CREATE TABLE IF NOT EXISTS` inline DDL. | Introduce versioned Drizzle migrations for backward-compatible schema evolution. |
+| **DB Migrations** | `packages/server/src/db/index.ts` uses `CREATE TABLE IF NOT EXISTS` plus `ensureColumnMigrations` (`PRAGMA table_info` + `ALTER TABLE ADD COLUMN`). | Introduce versioned Drizzle migrations if destructive column alterations or data backfills are needed later. |
 | **Shared Types & CLI Banner** | `packages/web/src/types/padai.ts` duplicates server types; root `cli-banner.ts` duplicates `bin/padai.mjs` banner. | Extract `@padai/shared` workspace package and unify banner module. |

@@ -1,12 +1,20 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, Cpu, Plus, RefreshCw, Sparkles, X } from 'lucide-react';
+import { Plus, RefreshCw, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useToast } from '@/components/ui/Toast';
+import { ModeAExistingView } from '@/components/workspace/ModeAExistingView';
+import { ModeBGreenfieldView } from '@/components/workspace/ModeBGreenfieldView';
 import { useTranslation } from '@/i18n/useTranslation';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import type { ProviderId } from '@/types/padai';
+import type {
+  GreenfieldBootstrapInput,
+  GreenfieldDocBundle,
+  ProviderId,
+  RepoProfile,
+  SuggestedAgent,
+} from '@/types/padai';
 
 export const WorkspaceSetupPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -21,21 +29,21 @@ export const WorkspaceSetupPage: React.FC = () => {
     enabled: Boolean(id),
   });
 
-  const { data: agentsData } = useQuery({
-    queryKey: ['agents'],
-    queryFn: () => api.listAgents(),
+  const { data: byokData } = useQuery({
+    queryKey: ['byok'],
+    queryFn: () => api.listByok(),
   });
 
-  const { data: skillsData } = useQuery({
-    queryKey: ['skills'],
-    queryFn: () => api.listSkills(),
-  });
+  const [profile, setProfile] = useState<RepoProfile | null>(null);
+  const [suggestedAgents, setSuggestedAgents] = useState<SuggestedAgent[]>([]);
+  const [selectedSlugs, setSelectedSlugs] = useState<Set<string>>(new Set());
 
-  const [selectedAgents, setSelectedAgents] = useState<string[]>([]);
-  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Mode B (greenfield) state
+  const [greenfieldBundle, setGreenfieldBundle] = useState<GreenfieldDocBundle | null>(null);
+  const [docStatuses, setDocStatuses] = useState<Record<string, 'pending' | 'accepted' | 'rejected'>>({});
 
   // Custom Agent drawer state
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [customName, setCustomName] = useState('');
   const [customRole, setCustomRole] = useState('');
   const [customColor, setCustomColor] = useState('#A855F7');
@@ -44,39 +52,97 @@ export const WorkspaceSetupPage: React.FC = () => {
     'You are a specialized engineer joining the PadAI squad.',
   );
 
-  useEffect(() => {
-    if (!wsData?.workspace) return;
-    setSelectedAgents(wsData.workspace.squadAgentIds);
-    setSelectedSkills(wsData.workspace.squadSkillIds);
-  }, [wsData?.workspace]);
+  const scannedIdRef = useRef<string | null>(null);
 
-  const rescanMutation = useMutation({
-    mutationFn: () => api.rescanWorkspace(id!),
-    onSuccess: () => {
+  const applyScanResult = useCallback(
+    (nextProfile: RepoProfile, nextAgents: SuggestedAgent[]) => {
+      setProfile(nextProfile);
+      setSuggestedAgents(nextAgents);
+      setSelectedSlugs(new Set(nextAgents.filter((a) => a.selectedByDefault).map((a) => a.slug)));
+    },
+    [],
+  );
+
+  const scanMutation = useMutation({
+    mutationFn: () => api.scanWorkspace(id!),
+    onSuccess: (res) => {
+      applyScanResult(res.profile, res.suggestedAgents);
       void qc.invalidateQueries({ queryKey: ['workspace', id] });
-      pushToast('Repository rescanned', 'success');
     },
     onError: (err: Error) => pushToast(err.message, 'error'),
   });
 
-  const continueMutation = useMutation({
-    mutationFn: async (targetStage: 3 | 4 = 3) => {
-      await api.updateSquad(id!, {
-        squadAgentIds: selectedAgents,
-        squadSkillIds: selectedSkills,
-        stage: targetStage,
-      });
-      return targetStage;
+  useEffect(() => {
+    if (!id || scannedIdRef.current === id) return;
+    scannedIdRef.current = id;
+    scanMutation.mutate();
+  }, [id]);
+
+  const greenfieldMutation = useMutation({
+    mutationFn: (payload: GreenfieldBootstrapInput) => api.bootstrapGreenfield(id!, payload),
+    onSuccess: (bundle) => {
+      setGreenfieldBundle(bundle);
+      const initialStatuses: Record<string, 'pending' | 'accepted' | 'rejected'> = {};
+      for (const f of bundle.files) initialStatuses[f.path] = 'pending';
+      setDocStatuses(initialStatuses);
+      setSuggestedAgents(bundle.suggestedAgents);
+      setSelectedSlugs(
+        new Set(bundle.suggestedAgents.filter((a) => a.selectedByDefault).map((a) => a.slug)),
+      );
+      pushToast('Blueprint generated — review DiffCards before writing to disk', 'success');
     },
-    onSuccess: (targetStage) => {
+    onError: (err: Error) => pushToast(err.message, 'error'),
+  });
+
+  const bootstrapAgentsMutation = useMutation({
+    mutationFn: async (targetRoute: 'command-center' | 'byok') => {
+      const selected = suggestedAgents.filter((a) => selectedSlugs.has(a.slug));
+      if (selected.length > 0) {
+        await api.bootstrapAgents(id!, selected);
+      }
+      await api.updateSquad(id!, { stage: targetRoute === 'byok' ? 3 : 4 });
+      return targetRoute;
+    },
+    onSuccess: (targetRoute) => {
       void qc.invalidateQueries({ queryKey: ['workspace', id] });
-      navigate(targetStage === 4 ? `/workspace/${id}` : `/workspace/${id}/byok`);
+      void qc.invalidateQueries({ queryKey: ['agents'] });
+      navigate(targetRoute === 'byok' ? `/workspace/${id}/byok` : `/workspace/${id}`);
     },
+    onError: (err: Error) => pushToast(err.message, 'error'),
+  });
+
+  const approveGreenfieldMutation = useMutation({
+    mutationFn: async (targetRoute: 'command-center' | 'byok') => {
+      if (greenfieldBundle) {
+        const pendingFiles = greenfieldBundle.files
+          .filter((f) => (docStatuses[f.path] || 'pending') === 'pending')
+          .map((f) => ({ path: f.path, content: f.content }));
+        if (pendingFiles.length > 0) {
+          await api.applyWorkspaceFiles(id!, pendingFiles);
+          const next = { ...docStatuses };
+          for (const f of pendingFiles) next[f.path] = 'accepted';
+          setDocStatuses(next);
+        }
+      }
+      const selected = suggestedAgents.filter((a) => selectedSlugs.has(a.slug));
+      if (selected.length > 0) {
+        await api.bootstrapAgents(id!, selected);
+      }
+      await api.updateSquad(id!, { stage: targetRoute === 'byok' ? 3 : 4 });
+      return targetRoute;
+    },
+    onSuccess: (targetRoute) => {
+      void qc.invalidateQueries({ queryKey: ['workspace', id] });
+      void qc.invalidateQueries({ queryKey: ['agents'] });
+      void qc.invalidateQueries({ queryKey: ['workspace-files', id] });
+      navigate(targetRoute === 'byok' ? `/workspace/${id}/byok` : `/workspace/${id}`);
+    },
+    onError: (err: Error) => pushToast(err.message, 'error'),
   });
 
   const createCustomAgentMutation = useMutation({
-    mutationFn: () =>
-      api.createAgent({
+    mutationFn: async () => {
+      const res = await api.createAgent({
         name: customName,
         roleTitle: customRole,
         avatarColor: customColor,
@@ -90,45 +156,72 @@ export const WorkspaceSetupPage: React.FC = () => {
                 ? 'gpt-4o'
                 : 'llama3.2',
         systemPrompt: customPrompt,
-        skillIds: selectedSkills.slice(0, 2),
-      }),
-    onSuccess: (res) => {
+        skillIds: wsData?.workspace.squadSkillIds.slice(0, 2) || [],
+      });
+      const currentIds = wsData?.workspace.squadAgentIds || [];
+      await api.updateSquad(id!, { squadAgentIds: [...currentIds, res.agent.id] });
+      return res;
+    },
+    onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['agents'] });
-      setSelectedAgents((prev) => [...prev, res.agent.id]);
+      void qc.invalidateQueries({ queryKey: ['workspace', id] });
       setCustomName('');
       setCustomRole('');
       setDrawerOpen(false);
+      pushToast('Custom agent added to squad', 'success');
     },
+    onError: (err: Error) => pushToast(err.message, 'error'),
   });
 
-  // Pressing Enter outside inputs advances to Stage 3
+  const handleToggleAgent = useCallback((slug: string) => {
+    setSelectedSlugs((prev) => {
+      const next = new Set(prev);
+      if (next.has(slug)) next.delete(slug);
+      else next.add(slug);
+      return next;
+    });
+  }, []);
+
+  const handleUpdatePrompt = useCallback((slug: string, nextPrompt: string) => {
+    setSuggestedAgents((prev) =>
+      prev.map((a) => (a.slug === slug ? { ...a, systemPrompt: nextPrompt } : a)),
+    );
+  }, []);
+
+  const handleDiffAction = useCallback(
+    async (filePath: string, action: 'accept' | 'reject') => {
+      if (action === 'accept' && greenfieldBundle) {
+        const target = greenfieldBundle.files.find((f) => f.path === filePath);
+        if (!target) return;
+        await api.applyWorkspaceFiles(id!, [{ path: target.path, content: target.content }]);
+        pushToast(`Wrote ${filePath}`, 'success');
+        setDocStatuses((prev) => ({ ...prev, [filePath]: 'accepted' }));
+        void qc.invalidateQueries({ queryKey: ['workspace-files', id] });
+      } else {
+        setDocStatuses((prev) => ({ ...prev, [filePath]: 'rejected' }));
+      }
+    },
+    [greenfieldBundle, id, pushToast, qc],
+  );
+
   useEffect(() => {
+    if (!drawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (drawerOpen) {
-        if (e.key === 'Escape') setDrawerOpen(false);
-        return;
-      }
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (e.key === 'Enter' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'BUTTON') {
-        e.preventDefault();
-        continueMutation.mutate(3);
-      }
+      if (e.key === 'Escape') setDrawerOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [drawerOpen, continueMutation]);
+  }, [drawerOpen]);
 
   const ws = wsData?.workspace;
-  const scan = wsData?.scan;
-  const selectedAgentSet = useMemo(() => new Set(selectedAgents), [selectedAgents]);
-  const recommendedAgentSet = useMemo(
-    () => new Set(scan?.recommendedAgentIds || []),
-    [scan?.recommendedAgentIds],
-  );
-  const selectedSkillSet = useMemo(() => new Set(selectedSkills), [selectedSkills]);
+  const effectiveMode = useMemo(() => {
+    if (profile?.mode) return profile.mode;
+    if (ws?.mode === 'greenfield' || ws?.mode === 'existing') return ws.mode;
+    return wsData?.scan?.profile?.mode || 'existing';
+  }, [profile?.mode, ws?.mode, wsData?.scan?.profile?.mode]);
 
   if (isLoading || !ws) {
-    return <div className="p-8 text-sm text-text-muted">Scanning repository...</div>;
+    return <div className="p-8 text-sm text-text-muted">Scanning workspace...</div>;
   }
 
   return (
@@ -138,21 +231,26 @@ export const WorkspaceSetupPage: React.FC = () => {
           <p className="font-mono text-xs uppercase tracking-wider text-gold">
             {t('dashboard.setupStageBadge')}
           </p>
-          <h1 className="mt-1 font-[var(--font-display)] text-2xl font-bold tracking-tight text-text-primary">
-            {ws.name}
-          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2.5">
+            <h1 className="font-[var(--font-display)] text-2xl font-bold tracking-tight text-text-primary">
+              {ws.name}
+            </h1>
+            <span className="rounded-full border border-border-hairline bg-bg-surface px-2.5 py-0.5 font-mono text-[11px] uppercase text-gold">
+              {effectiveMode}
+            </span>
+          </div>
           <p className="mt-0.5 font-mono text-xs text-text-muted">{ws.rootPath}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={rescanMutation.isPending}
-            onClick={() => rescanMutation.mutate()}
+            disabled={scanMutation.isPending}
+            onClick={() => scanMutation.mutate()}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border-hairline bg-bg-surface px-4 text-xs font-semibold text-text-secondary hover:border-gold/50 hover:text-text-primary disabled:opacity-50 transition-colors"
           >
-            <RefreshCw className={cn('h-4 w-4', rescanMutation.isPending && 'animate-spin')} />
-            <span>{rescanMutation.isPending ? t('common.scanning') : t('dashboard.setupRescanBtn')}</span>
+            <RefreshCw className={cn('h-4 w-4', scanMutation.isPending && 'animate-spin')} />
+            <span>{scanMutation.isPending ? t('common.scanning') : t('dashboard.setupRescanBtn')}</span>
           </button>
 
           <button
@@ -166,179 +264,56 @@ export const WorkspaceSetupPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Detected Tech Stack Badges */}
-      <section className="mt-6 rounded-xl border border-border-hairline bg-bg-surface p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-secondary">
-            <Cpu className="h-4 w-4 text-gold" />
-            <span>{t('dashboard.setupDetectedStack')}</span>
-          </div>
-          {scan && (
-            <span className="font-mono text-[11px] text-text-muted">
-              {scan.summary.fileCount} files • {scan.summary.hasGit ? 'Git repo' : 'Local folder'}
-              {scan.summary.packageManager ? ` • ${scan.summary.packageManager}` : ''}
-            </span>
-          )}
+      {scanMutation.isPending && !profile ? (
+        <div className="mt-6 rounded-xl border border-border-hairline bg-bg-surface p-8 text-center text-sm text-text-muted">
+          Inspecting workspace files and mapping specialist squad...
         </div>
+      ) : effectiveMode === 'greenfield' ? (
+        <ModeBGreenfieldView
+          workspaceName={ws.name}
+          bundle={greenfieldBundle}
+          docStatuses={docStatuses}
+          agents={suggestedAgents}
+          selectedSlugs={selectedSlugs}
+          generating={greenfieldMutation.isPending}
+          submitting={approveGreenfieldMutation.isPending}
+          anyByokReady={Boolean(byokData?.anyReady)}
+          onGenerate={(input) => greenfieldMutation.mutate(input)}
+          onDiffAction={handleDiffAction}
+          onToggleAgent={handleToggleAgent}
+          onUpdatePrompt={handleUpdatePrompt}
+          onBack={() => navigate('/workspace')}
+          onConfigureByok={() => approveGreenfieldMutation.mutate('byok')}
+          onApproveAndLaunch={() => approveGreenfieldMutation.mutate('command-center')}
+        />
+      ) : (
+        <ModeAExistingView
+          profile={
+            profile || {
+              mode: 'existing',
+              languages: [],
+              frameworks: ws.techStack,
+              databases: [],
+              testRunners: [],
+              packageManager: 'unknown',
+              hasExistingAgentDocs: false,
+              detectedFiles: [],
+            }
+          }
+          agents={suggestedAgents}
+          selectedSlugs={selectedSlugs}
+          scanning={scanMutation.isPending}
+          submitting={bootstrapAgentsMutation.isPending}
+          anyByokReady={Boolean(byokData?.anyReady)}
+          onRescan={() => scanMutation.mutate()}
+          onToggleAgent={handleToggleAgent}
+          onUpdatePrompt={handleUpdatePrompt}
+          onBack={() => navigate('/workspace')}
+          onConfigureByok={() => bootstrapAgentsMutation.mutate('byok')}
+          onSubmit={() => bootstrapAgentsMutation.mutate('command-center')}
+        />
+      )}
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          {ws.techStack.length > 0 ? (
-            ws.techStack.map((tech) => (
-              <span
-                key={tech}
-                className="rounded-full border border-gold/30 bg-gold-soft px-3 py-1 font-mono text-xs font-medium text-gold"
-              >
-                {tech}
-              </span>
-            ))
-          ) : (
-            <span className="text-xs text-text-muted">General Repository</span>
-          )}
-        </div>
-      </section>
-
-      {/* Recommended Agents */}
-      <section className="mt-6">
-        <h2 className="font-[var(--font-display)] text-base font-semibold text-text-primary">
-          Recommended Squad Agents
-        </h2>
-        <p className="mt-0.5 text-xs text-text-secondary">
-          Toggle who joins this workspace squad.
-        </p>
-
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {(agentsData?.agents || []).map((agent) => {
-            const active = selectedAgentSet.has(agent.id);
-            const recommended = recommendedAgentSet.has(agent.id);
-            return (
-              <button
-                key={agent.id}
-                type="button"
-                onClick={() =>
-                  setSelectedAgents((prev) =>
-                    active ? prev.filter((x) => x !== agent.id) : [...prev, agent.id],
-                  )
-                }
-                className={cn(
-                  'flex flex-col justify-between rounded-xl border p-4 text-left transition-all',
-                  active
-                    ? 'border-gold bg-gold-soft/50'
-                    : 'border-border-hairline bg-bg-surface hover:border-text-muted',
-                )}
-              >
-                <div className="flex w-full items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-slate-950"
-                      style={{ backgroundColor: agent.avatarColor }}
-                    >
-                      {agent.name.slice(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold text-text-primary">{agent.name}</div>
-                      <div className="text-[11px] text-text-secondary">{agent.roleTitle}</div>
-                    </div>
-                  </div>
-                  <div
-                    className={cn(
-                      'flex h-5 w-5 items-center justify-center rounded border',
-                      active ? 'border-gold bg-gold text-on-gold' : 'border-border-hairline',
-                    )}
-                  >
-                    {active && <Check className="h-3.5 w-3.5" />}
-                  </div>
-                </div>
-
-                {recommended && (
-                  <span className="mt-3 inline-block self-start rounded bg-bg-elevated px-2 py-0.5 font-mono text-[10px] text-status-success">
-                    Recommended
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Recommended Skills */}
-      <section className="mt-6">
-        <h2 className="font-[var(--font-display)] text-base font-semibold text-text-primary">
-          Recommended Skills
-        </h2>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {(skillsData?.skills || []).map((skill) => {
-            const active = selectedSkillSet.has(skill.id);
-            return (
-              <button
-                key={skill.id}
-                type="button"
-                onClick={() =>
-                  setSelectedSkills((prev) =>
-                    active ? prev.filter((x) => x !== skill.id) : [...prev, skill.id],
-                  )
-                }
-                className={cn(
-                  'flex items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition-all',
-                  active
-                    ? 'border-gold bg-gold-soft/40'
-                    : 'border-border-hairline bg-bg-surface hover:border-text-muted',
-                )}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
-                    <Sparkles className="h-3.5 w-3.5 text-gold shrink-0" />
-                    <span className="truncate">{skill.name}</span>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-[11px] text-text-secondary">
-                    {skill.description}
-                  </p>
-                </div>
-                <div
-                  className={cn(
-                    'flex h-5 w-5 shrink-0 items-center justify-center rounded border',
-                    active ? 'border-gold bg-gold text-on-gold' : 'border-border-hairline',
-                  )}
-                >
-                  {active && <Check className="h-3.5 w-3.5" />}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border-hairline pt-5">
-        <button
-          type="button"
-          onClick={() => navigate('/workspace')}
-          className="min-h-[44px] rounded-lg border border-border-hairline px-4 text-sm text-text-secondary hover:bg-bg-interactive"
-        >
-          ← Back
-        </button>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={continueMutation.isPending}
-            onClick={() => continueMutation.mutate(4)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border-hairline bg-bg-surface px-4 text-sm font-medium text-text-primary hover:border-gold disabled:opacity-50 transition-colors"
-          >
-            <span>Skip BYOK &amp; Launch</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={continueMutation.isPending}
-            onClick={() => continueMutation.mutate(3)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-gold px-5 text-sm font-semibold text-on-gold hover:bg-gold-hover disabled:opacity-50 transition-colors"
-          >
-            <span>Continue to AI Keys (BYOK)</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Slide-over "+ Create Custom Agent" Drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
           <div className="flex h-full w-full max-w-md flex-col border-l border-border-hairline bg-bg-surface shadow-2xl">

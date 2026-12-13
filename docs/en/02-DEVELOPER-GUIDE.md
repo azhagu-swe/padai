@@ -162,5 +162,4 @@ pnpm --filter @padai/web typecheck
 
 1. **Terminal Window Resize No-Op:** `packages/server/src/services/terminal.ts:48-50` ignores `{ type: 'resize' }` messages because it uses `child_process.spawn` rather than `node-pty`.
 2. **Unused MCP Dependency:** `@modelcontextprotocol/sdk` (`^1.8.0`) is declared in `packages/server/package.json`, but no MCP client/server integration is wired in `packages/server/src/` yet.
-3. **Frontend Unit Tests:** `vitest` is listed in `packages/web/package.json`, but `packages/web/src/` currently contains 0 `.test.*` files (`pnpm verify:agent` skips web tests until test files are added).
-4. **CI/CD & Containerization:** No `.github/workflows/` pipeline or `Dockerfile` / `docker-compose.yml` exists in the repository yet.
+3. **CI/CD & Containerization:** No `.github/workflows/` pipeline or `Dockerfile` / `docker-compose.yml` exists in the repository yet.

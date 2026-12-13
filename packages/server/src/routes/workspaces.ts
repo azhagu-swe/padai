@@ -4,14 +4,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { Hono } from 'hono';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { simpleGit } from 'simple-git';
 import { z } from 'zod';
 import { db } from '../db/index.js';
-import { messages, workspaces } from '../db/schema.js';
+import { agents, messages, skills, workspaces } from '../db/schema.js';
 import { formatZodValidationMessage, resolveRequestLocale, tServer } from '../i18n/index.js';
+import { getFirstActiveCredential, PROVIDER_CATALOG } from '../services/ai-providers.js';
+import { generateGreenfieldBundle } from '../services/bootstrapper.js';
 import { runOrchestration, type MessageArtifact } from '../services/orchestrator.js';
-import { scanRepository } from '../services/scanner.js';
+import { scanRepository, scanWorkspace, type WorkspaceMode } from '../services/scanner.js';
+import { hydrateAgent } from './agents.js';
 import {
   buildWorkspaceFileTree,
   getGitBranchName,
@@ -46,9 +49,51 @@ const squadSchema = z.object({
   stage: z.number().int().min(1).max(4).optional(),
 });
 
+const suggestedAgentSchema = z.object({
+  slug: z.string().min(1).max(60),
+  name: z.string().min(1).max(80),
+  role: z.string().min(1).max(120),
+  rationale: z.string().default(''),
+  systemPrompt: z.string().min(1),
+  recommendedSkillSlugs: z.array(z.string()).default([]),
+  selectedByDefault: z.boolean().default(true),
+});
+
+const greenfieldSchema = z.object({
+  projectName: z.string().min(1).max(120),
+  projectGoal: z.string().min(1).max(4000),
+  preferredStack: z.string().max(400).optional(),
+  targetUsers: z.string().max(400).optional(),
+});
+
+const applyFilesSchema = z.object({
+  files: z
+    .array(
+      z.object({
+        path: z.string().min(1).max(300),
+        content: z.string(),
+      }),
+    )
+    .min(1)
+    .max(20),
+});
+
+const SLUG_COLORS: Record<string, string> = {
+  thalaivan: '#F59E0B',
+  'kavi-ui': '#38BDF8',
+  'porul-api': '#10B981',
+  kaval: '#F43F5E',
+  'schema-guard': '#A855F7',
+  'qa-sentinel': '#EC4899',
+  'release-ops': '#14B8A6',
+};
+
 function hydrateWorkspace(row: typeof workspaces.$inferSelect) {
   return {
     ...row,
+    mode: (row.mode || 'unscanned') as WorkspaceMode,
+    repoProfileJson: row.repoProfileJson ?? null,
+    bootstrappedAt: row.bootstrappedAt ?? null,
     techStack: JSON.parse(row.techStack || '[]') as string[],
     squadAgentIds: JSON.parse(row.squadAgentIds || '[]') as string[],
     squadSkillIds: JSON.parse(row.squadSkillIds || '[]') as string[],
@@ -161,6 +206,8 @@ workspacesRouter.post('/init', async (c) => {
       .update(workspaces)
       .set({
         techStack: JSON.stringify(scan.techStack),
+        mode: scan.profile.mode,
+        repoProfileJson: JSON.stringify(scan.profile),
         gitRemote: gitRemote ?? existing.gitRemote,
         lastOpenedAt: now,
       })
@@ -180,6 +227,9 @@ workspacesRouter.post('/init', async (c) => {
       agentModelOverrides: '{}',
       safetyMode: 'ask',
       stage: 2,
+      mode: scan.profile.mode,
+      repoProfileJson: JSON.stringify(scan.profile),
+      bootstrappedAt: null,
       lastOpenedAt: now,
       createdAt: now,
     };
@@ -231,11 +281,196 @@ workspacesRouter.post('/:id/rescan', (c) => {
   const scan = scanRepository(row.rootPath);
   const updated = db
     .update(workspaces)
-    .set({ techStack: JSON.stringify(scan.techStack) })
+    .set({
+      techStack: JSON.stringify(scan.techStack),
+      mode: scan.profile.mode,
+      repoProfileJson: JSON.stringify(scan.profile),
+    })
     .where(eq(workspaces.id, id))
     .returning()
     .get()!;
   return c.json({ workspace: hydrateWorkspace(updated), scan });
+});
+
+workspacesRouter.post('/:id/scan', async (c) => {
+  const locale = resolveRequestLocale(c);
+  const id = c.req.param('id');
+  const row = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
+  if (!row) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
+
+  if (!fs.existsSync(row.rootPath) || !fs.statSync(row.rootPath).isDirectory()) {
+    return c.json({ error: tServer(locale, 'errors.folderNotExist', { path: row.rootPath }) }, 400);
+  }
+
+  const result = await scanWorkspace(row.rootPath, { refineWithLlm: true });
+  const updated = db
+    .update(workspaces)
+    .set({
+      mode: result.profile.mode,
+      repoProfileJson: JSON.stringify(result.profile),
+      techStack: JSON.stringify(result.scan.techStack),
+    })
+    .where(eq(workspaces.id, id))
+    .returning()
+    .get()!;
+
+  return c.json({
+    profile: result.profile,
+    suggestedAgents: result.suggestedAgents,
+    workspace: hydrateWorkspace(updated),
+  });
+});
+
+workspacesRouter.post('/:id/bootstrap/agents', async (c) => {
+  const locale = resolveRequestLocale(c);
+  const id = c.req.param('id');
+  const existing = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
+  if (!existing) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
+
+  const body = await c.req.json();
+  const parsed = z.object({ agents: z.array(suggestedAgentSchema).min(1) }).safeParse(body);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
+
+  const now = Date.now();
+  const activeCred = getFirstActiveCredential();
+  const defaultProvider = activeCred?.provider ?? 'anthropic';
+  const defaultModel =
+    activeCred?.defaultModel || PROVIDER_CATALOG[defaultProvider].defaultModel;
+
+  const result = db.transaction((tx) => {
+    const allSkills = tx.select().from(skills).all();
+    const skillBySlug = new Map(allSkills.map((s) => [s.slug, s.id]));
+
+    // Replace previous auto-generated agents for this workspace cleanly
+    tx.delete(agents)
+      .where(and(eq(agents.workspaceId, id), eq(agents.isAutoGenerated, 1)))
+      .run();
+
+    const createdRows: Array<typeof agents.$inferSelect> = [];
+    const squadSkillSet = new Set<string>();
+
+    for (const item of parsed.data.agents) {
+      const resolvedSkillIds = item.recommendedSkillSlugs
+        .map((slug) => skillBySlug.get(slug))
+        .filter((sid): sid is string => Boolean(sid));
+      for (const sid of resolvedSkillIds) squadSkillSet.add(sid);
+
+      const agentRow: typeof agents.$inferSelect = {
+        id: `agent-${crypto.randomUUID().slice(0, 8)}`,
+        name: item.name.trim(),
+        roleTitle: item.role.trim(),
+        avatarColor: SLUG_COLORS[item.slug] || '#A855F7',
+        systemPrompt: item.systemPrompt.trim(),
+        defaultProvider,
+        defaultModel,
+        skillIds: JSON.stringify(resolvedSkillIds),
+        workspaceId: id,
+        isAutoGenerated: 1,
+        rationale: item.rationale.trim() || null,
+        isBuiltin: 0,
+        createdAt: now,
+        updatedAt: now,
+      };
+      tx.insert(agents).values(agentRow).run();
+      createdRows.push(agentRow);
+    }
+
+    // Preserve any non-builtin, non-auto-generated custom agents currently in the squad
+    const prevIds = JSON.parse(existing.squadAgentIds || '[]') as string[];
+    const customSquadIds =
+      prevIds.length > 0
+        ? tx
+            .select({ id: agents.id })
+            .from(agents)
+            .where(
+              and(
+                inArray(agents.id, prevIds),
+                eq(agents.isBuiltin, 0),
+                eq(agents.isAutoGenerated, 0),
+              ),
+            )
+            .all()
+            .map((r) => r.id)
+        : [];
+
+    const nextSquadIds = Array.from(
+      new Set([...createdRows.map((a) => a.id), ...customSquadIds]),
+    );
+    const nextSkillIds =
+      squadSkillSet.size > 0
+        ? Array.from(squadSkillSet)
+        : (JSON.parse(existing.squadSkillIds || '[]') as string[]);
+
+    const updatedWs = tx
+      .update(workspaces)
+      .set({
+        squadAgentIds: JSON.stringify(nextSquadIds),
+        squadSkillIds: JSON.stringify(nextSkillIds),
+        bootstrappedAt: now,
+        lastOpenedAt: now,
+      })
+      .where(eq(workspaces.id, id))
+      .returning()
+      .get()!;
+
+    return {
+      agents: createdRows.map(hydrateAgent),
+      workspace: hydrateWorkspace(updatedWs),
+    };
+  });
+
+  return c.json(result, 201);
+});
+
+workspacesRouter.post('/:id/bootstrap/greenfield', async (c) => {
+  const locale = resolveRequestLocale(c);
+  const id = c.req.param('id');
+  const existing = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
+  if (!existing) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
+
+  const body = await c.req.json();
+  const parsed = greenfieldSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
+
+  const bundle = await generateGreenfieldBundle({
+    workspaceName: existing.name,
+    projectName: parsed.data.projectName.trim(),
+    projectGoal: parsed.data.projectGoal.trim(),
+    preferredStack: parsed.data.preferredStack?.trim(),
+    targetUsers: parsed.data.targetUsers?.trim(),
+  });
+
+  if (existing.mode === 'unscanned') {
+    db.update(workspaces).set({ mode: 'greenfield' }).where(eq(workspaces.id, id)).run();
+  }
+
+  return c.json(bundle);
+});
+
+workspacesRouter.post('/:id/files/apply', async (c) => {
+  const locale = resolveRequestLocale(c);
+  const id = c.req.param('id');
+  const ws = db.select().from(workspaces).where(eq(workspaces.id, id)).get();
+  if (!ws) return c.json({ error: tServer(locale, 'errors.workspaceNotFound') }, 404);
+
+  const body = await c.req.json();
+  const parsed = applyFilesSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: formatZodValidationMessage(locale, parsed.error) }, 400);
+
+  const writtenPaths: string[] = [];
+  try {
+    for (const file of parsed.data.files) {
+      writeWorkspaceFile(ws.rootPath, file.path, file.content);
+      writtenPaths.push(file.path);
+    }
+  } catch (err) {
+    return c.json(
+      { error: err instanceof Error ? err.message : tServer(locale, 'errors.fileReadFailed') },
+      400,
+    );
+  }
+
+  return c.json({ ok: true, writtenPaths });
 });
 
 workspacesRouter.put('/:id/squad', async (c) => {
@@ -453,6 +688,7 @@ workspacesRouter.post('/:id/artifacts/terminal', async (c) => {
 
 workspacesRouter.delete('/:id', (c) => {
   const id = c.req.param('id');
+  db.delete(agents).where(eq(agents.workspaceId, id)).run();
   db.delete(messages).where(eq(messages.workspaceId, id)).run();
   db.delete(workspaces).where(eq(workspaces.id, id)).run();
   return c.json({ ok: true });

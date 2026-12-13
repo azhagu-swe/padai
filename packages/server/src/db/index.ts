@@ -56,6 +56,9 @@ sqlite.exec(`
     default_provider TEXT NOT NULL DEFAULT 'anthropic',
     default_model TEXT NOT NULL DEFAULT 'claude-sonnet-4-20250514',
     skill_ids TEXT NOT NULL DEFAULT '[]',
+    workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,
+    is_auto_generated INTEGER NOT NULL DEFAULT 0,
+    rationale TEXT,
     is_builtin INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
@@ -82,6 +85,9 @@ sqlite.exec(`
     agent_model_overrides TEXT NOT NULL DEFAULT '{}',
     safety_mode TEXT NOT NULL DEFAULT 'ask',
     stage INTEGER NOT NULL DEFAULT 2,
+    mode TEXT NOT NULL DEFAULT 'unscanned',
+    repo_profile_json TEXT,
+    bootstrapped_at INTEGER,
     last_opened_at INTEGER NOT NULL,
     created_at INTEGER NOT NULL
   );
@@ -115,6 +121,39 @@ sqlite.exec(`
     updated_at INTEGER NOT NULL
   );
 `);
+
+export function ensureColumnMigrations(sqliteConn: Database.Database = sqlite): void {
+  const getColumns = (table: string): Set<string> => {
+    const rows = sqliteConn.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    return new Set(rows.map((r) => r.name));
+  };
+
+  const wsCols = getColumns('workspaces');
+  if (!wsCols.has('mode')) {
+    sqliteConn.exec(`ALTER TABLE workspaces ADD COLUMN mode TEXT NOT NULL DEFAULT 'unscanned'`);
+  }
+  if (!wsCols.has('repo_profile_json')) {
+    sqliteConn.exec(`ALTER TABLE workspaces ADD COLUMN repo_profile_json TEXT`);
+  }
+  if (!wsCols.has('bootstrapped_at')) {
+    sqliteConn.exec(`ALTER TABLE workspaces ADD COLUMN bootstrapped_at INTEGER`);
+  }
+
+  const agentCols = getColumns('agents');
+  if (!agentCols.has('workspace_id')) {
+    sqliteConn.exec(
+      `ALTER TABLE agents ADD COLUMN workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE`,
+    );
+  }
+  if (!agentCols.has('is_auto_generated')) {
+    sqliteConn.exec(`ALTER TABLE agents ADD COLUMN is_auto_generated INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!agentCols.has('rationale')) {
+    sqliteConn.exec(`ALTER TABLE agents ADD COLUMN rationale TEXT`);
+  }
+}
+
+ensureColumnMigrations(sqlite);
 
 export const db = drizzle(sqlite, { schema });
 export { sqlite };

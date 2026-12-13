@@ -36,6 +36,9 @@ erDiagram
         text agent_model_overrides "JSON Record"
         text safety_mode "ask | auto"
         integer stage "1..4"
+        text mode "unscanned | existing | greenfield"
+        text repo_profile_json "JSON RepoProfile"
+        integer bootstrapped_at
         integer last_opened_at
         integer created_at
     }
@@ -61,6 +64,9 @@ erDiagram
         text default_provider
         text default_model
         text skill_ids "JSON string[]"
+        text workspace_id FK "NULL = global"
+        integer is_auto_generated "0 | 1"
+        text rationale
         integer is_builtin
         integer created_at
         integer updated_at
@@ -104,10 +110,10 @@ erDiagram
 
 | Table | Primary Key | Unique / Index | JSON Text Columns | Built-in Seed (`seed.ts`) |
 | :--- | :--- | :--- | :--- | :--- |
-| `skills` | `id` | `slug` (`UNIQUE`) | `trigger_patterns`, `allowed_tools` | **6** (`code-review`, `security-audit`, `test-authoring`, `architecture-planning`, `bug-triage`, `git-workflow`) |
-| `agents` | `id` | — | `skill_ids` | **4** (`Thalaivan`, `Kavi`, `Porul`, `Kaval`) |
+| `skills` | `id` | `slug` (`UNIQUE`) | `trigger_patterns`, `allowed_tools` | **6** (`codebase-architect`, `fullstack-feature-builder`, `unit-integration-tester`, `security-lint-auditor`, `git-pr-release-specialist`, `docker-cicd-engineer`) |
+| `agents` | `id` | `workspace_id` FK → `workspaces.id` (`ON DELETE CASCADE`) | `skill_ids` | **4** (`Thalaivan`, `Kavi`, `Porul`, `Kaval`) |
 | `byok_keys` | `id` | `provider` (`UNIQUE`) | — (`encrypted_secret` AES-256-GCM payload) | **0** |
-| `workspaces` | `id` | `root_path` (`UNIQUE`) | `tech_stack`, `squad_agent_ids`, `squad_skill_ids`, `agent_model_overrides` | **0** |
+| `workspaces` | `id` | `root_path` (`UNIQUE`) | `tech_stack`, `squad_agent_ids`, `squad_skill_ids`, `agent_model_overrides`, `repo_profile_json` | **0** |
 | `messages` | `id` | `idx_messages_ws_channel(workspace_id, channel, created_at)` | `artifacts`, `token_usage` | **0** |
 | `prompts` | `id` | `slug` (`UNIQUE`) | `tags` | **9** (`prompt-arch-rfc`, `prompt-react-responsive`, `prompt-backend-hardening`, `prompt-vitest-suite`, `prompt-security-scan`, `prompt-pr-changelog`, `prompt-uiux-principal-audit`, `prompt-tech-docs-architect`, `prompt-agent-native-blueprint`) |
 
@@ -136,7 +142,7 @@ Ella endpoints-um `@padai/server`-la (`http://localhost:4173`) CORS enabled-oda 
 
 | Method | Path | Query / Body | Response |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/agents` | `?q=` (filters name, roleTitle, defaultProvider) | `200`: `{ agents: Agent[] }` |
+| `GET` | `/api/agents` | `?q=&workspaceId=&includeWorkspace=1` (global agents or workspace-scoped + global) | `200`: `{ agents: Agent[] }` |
 | `POST` | `/api/agents` | `{ name, roleTitle, avatarColor?, systemPrompt, defaultProvider?, defaultModel?, skillIds? }` | `201`: `{ agent }` |
 | `POST` | `/api/agents/:id/duplicate` | — | `201`: `{ agent }` (`"<Name> Copy"`, `isBuiltin: false`) |
 | `PUT` | `/api/agents/:id` | Partial agent payload | `200`: `{ agent }` / `404` |
@@ -171,7 +177,11 @@ Supported `provider` enum: `'anthropic' | 'google' | 'openai' | 'ollama'`.
 | `GET` | `/api/workspaces/browse-dirs` | `?path=` | `200`: `{ currentPath, parentPath, drives, directories }` |
 | `POST` | `/api/workspaces/init` | `mode: 'local'` (`{ localPath }`) OR `mode: 'clone'` (`{ gitUrl, parentDir, folderName?, cloneId? }`) | `200`: `{ workspace, scan }` / `400` |
 | `GET` | `/api/workspaces/:id` | — | `200`: `{ workspace, scan }` / `404` |
+| `POST` | `/api/workspaces/:id/scan` | — | `200`: `{ profile: RepoProfile, suggestedAgents: SuggestedAgent[], workspace }` |
 | `POST` | `/api/workspaces/:id/rescan` | — | `200`: `{ workspace, scan }` |
+| `POST` | `/api/workspaces/:id/bootstrap/agents` | `{ agents: SuggestedAgent[] }` | `201`: `{ agents: Agent[], workspace }` |
+| `POST` | `/api/workspaces/:id/bootstrap/greenfield` | `{ projectName, projectGoal, preferredStack?, targetUsers? }` | `200`: `GreenfieldDocBundle` (no disk writes) |
+| `POST` | `/api/workspaces/:id/files/apply` | `{ files: Array<{ path, content }> }` | `200`: `{ ok: true, writtenPaths }` (`resolveSafeWorkspacePath` guarded) |
 | `PUT` | `/api/workspaces/:id/squad` | `{ squadAgentIds?, squadSkillIds?, agentModelOverrides?, safetyMode?, stage? }` | `200`: `{ workspace }` |
 | `GET` | `/api/workspaces/:id/files` | — | `200`: `{ tree: FileTreeNode[], branch: string \| null }` |
 | `GET` | `/api/workspaces/:id/file` | `?path=<relativePath>` | `200`: `{ path, content }` / `400` (if path escapes root or missing) |
@@ -180,7 +190,7 @@ Supported `provider` enum: `'anthropic' | 'google' | 'openai' | 'ollama'`.
 | `POST` | `/api/workspaces/:id/chat` | `{ channel?: string, prompt: string }` | `202`: `{ ok: true, accepted: true }` |
 | `POST` | `/api/workspaces/:id/artifacts/diff` | `{ messageId, artifactId, action: 'accept' \| 'reject' }` | `200`: `{ ok: true, artifact }` |
 | `POST` | `/api/workspaces/:id/artifacts/terminal` | `{ messageId, artifactId, action: 'run' \| 'skip' }` | `200`: `{ ok: true, artifact }` |
-| `DELETE` | `/api/workspaces/:id` | — | `200`: `{ ok: true }` (deletes messages + workspace row) |
+| `DELETE` | `/api/workspaces/:id` | — | `200`: `{ ok: true }` (deletes workspace-scoped agents, messages, and workspace row) |
 
 #### Practice Example: Chat Trigger + Diff Approval (PowerShell)
 
@@ -254,6 +264,38 @@ export interface TerminalArtifact {
   status: 'pending' | 'ran' | 'skipped';
   output?: string;
   exitCode?: number;
+}
+```
+
+### Stage 2 Bootstrapper Contracts (`types/padai.ts`)
+
+```ts
+export type WorkspaceMode = 'unscanned' | 'existing' | 'greenfield';
+
+export interface RepoProfile {
+  mode: 'existing' | 'greenfield';
+  languages: string[];
+  frameworks: string[];
+  databases: string[];
+  testRunners: string[];
+  packageManager: 'pnpm' | 'npm' | 'yarn' | 'bun' | 'cargo' | 'pip' | 'go' | 'unknown';
+  hasExistingAgentDocs: boolean;
+  detectedFiles: string[];
+}
+
+export interface SuggestedAgent {
+  slug: string;
+  name: string;
+  role: string;
+  rationale: string;
+  systemPrompt: string;
+  recommendedSkillSlugs: string[];
+  selectedByDefault: boolean;
+}
+
+export interface GreenfieldDocBundle {
+  files: Array<{ path: string; content: string; summary: string }>;
+  suggestedAgents: SuggestedAgent[];
 }
 ```
 

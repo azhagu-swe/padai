@@ -17,9 +17,9 @@
 | Table | Primary Key | Unique / Index | JSON Text Columns | முக்கியத் தகவல்கள் |
 | :--- | :--- | :--- | :--- | :--- |
 | `skills` | `id` | `slug` (UNIQUE) | `trigger_patterns`, `allowed_tools` | `instructions_md`, `is_builtin` |
-| `agents` | `id` | — | `skill_ids` | `role_title`, `system_prompt`, `default_provider`, `default_model` |
+| `agents` | `id` | `workspace_id` FK → `workspaces.id` (`ON DELETE CASCADE`) | `skill_ids` | `role_title`, `system_prompt`, `is_auto_generated`, `rationale` |
 | `byok_keys` | `id` | `provider` (UNIQUE) | — | `encrypted_secret` (AES-256-GCM JSON), `base_url`, `verified` |
-| `workspaces` | `id` | `root_path` (UNIQUE) | `tech_stack`, `squad_agent_ids`, `squad_skill_ids`, `agent_model_overrides` | `safety_mode` (`ask`\|`auto`), `stage`, `last_opened_at` |
+| `workspaces` | `id` | `root_path` (UNIQUE) | `tech_stack`, `squad_agent_ids`, `squad_skill_ids`, `agent_model_overrides`, `repo_profile_json` | `safety_mode` (`ask`\|`auto`), `stage`, `mode`, `bootstrapped_at`, `last_opened_at` |
 | `messages` | `id` | `idx_messages_ws_channel` (`workspace_id`, `channel`, `created_at`) | `artifacts`, `token_usage` | `sender_type` (`user`\|`agent`\|`system`\|`handoff`), `agent_id` |
 | `prompts` | `id` | `slug` (UNIQUE) | `tags` | `category`, `content`, `is_builtin` |
 
@@ -31,6 +31,9 @@ erDiagram
         text name
         text root_path UK
         text safety_mode
+        text mode
+        text repo_profile_json
+        integer bootstrapped_at
         text squad_agent_ids
         text squad_skill_ids
     }
@@ -46,6 +49,9 @@ erDiagram
     AGENTS {
         text id PK
         text name
+        text workspace_id FK
+        integer is_auto_generated
+        text rationale
         text default_provider
         text default_model
         text skill_ids
@@ -72,7 +78,7 @@ erDiagram
 
 ### Built-in Seed Counts (`packages/server/src/db/seed.ts`)
 
-- **Skills (6):** `code-review`, `security-audit`, `test-authoring`, `architecture-planning`, `bug-triage`, `git-workflow`
+- **Skills (6):** `codebase-architect`, `fullstack-feature-builder`, `unit-integration-tester`, `security-lint-auditor`, `git-pr-release-specialist`, `docker-cicd-engineer`
 - **Agents (4):** `Thalaivan` (orchestrator), `Kavi` (frontend), `Porul` (backend), `Kaval` (QA/security)
 - **Prompts (9):** `prompt-arch-rfc`, `prompt-react-responsive`, `prompt-backend-hardening`, `prompt-vitest-suite`, `prompt-security-scan`, `prompt-pr-changelog`, `prompt-uiux-principal-audit`, `prompt-tech-docs-architect`, `prompt-agent-native-blueprint`
 
@@ -103,7 +109,7 @@ erDiagram
 
 | Method | Endpoint | Body / Query | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/agents?q=` | `q` (optional filter) | அனைத்து agents பட்டியல் |
+| `GET` | `/api/agents?q=&workspaceId=` | `q`, `workspaceId`, `includeWorkspace` | Global agents அல்லது workspace-scoped + global agents பட்டியல் |
 | `POST` | `/api/agents` | `{ name, roleTitle, avatarColor, systemPrompt, defaultProvider, defaultModel, skillIds }` | புதிய agent உருவாக்கம் |
 | `POST` | `/api/agents/:id/duplicate` | — | Agent-ஐ நகலெடுத்தல் (Clone) |
 | `PUT` | `/api/agents/:id` | Partial agent fields | Agent புதுப்பித்தல் |
@@ -136,7 +142,11 @@ erDiagram
 | `GET` | `/api/workspaces/browse-dirs?path=` | Local கணினி folders-ஐ browse செய்தல் |
 | `POST` | `/api/workspaces/init` | Workspace தொடக்கம் (`mode: 'local' \| 'clone'`) |
 | `GET` | `/api/workspaces/:id` | Workspace விவரம் + repository scan முடிவு |
+| `POST` | `/api/workspaces/:id/scan` | Workspace scan இயக்கி `{ profile: RepoProfile, suggestedAgents, workspace }` தருதல் |
 | `POST` | `/api/workspaces/:id/rescan` | `scanRepository` மீண்டும் இயக்கி `techStack` புதுப்பித்தல் |
+| `POST` | `/api/workspaces/:id/bootstrap/agents` | தேர்ந்தெடுத்த `SuggestedAgent[]`-ஐ `workspace_id` உடன் உருவாக்கி skills இணைத்தல் (`201`) |
+| `POST` | `/api/workspaces/:id/bootstrap/greenfield` | `{ projectName, projectGoal, preferredStack?, targetUsers? }` → `GreenfieldDocBundle` (disk write இல்லை) |
+| `POST` | `/api/workspaces/:id/files/apply` | அங்கீகரிக்கப்பட்ட கோப்புகளை `resolveSafeWorkspacePath` பாதுகாப்புடன் disk-இல் எழுதுதல் |
 | `PUT` | `/api/workspaces/:id/squad` | `squadAgentIds`, `squadSkillIds`, `agentModelOverrides`, `safetyMode`, `stage` மாற்றம் |
 | `GET` | `/api/workspaces/:id/files` | File tree மற்றும் current Git branch |
 | `GET` | `/api/workspaces/:id/file?path=` | குறிப்பிட்ட கோப்பின் உள்ளடக்கம் (`resolveSafeWorkspacePath` மூலம்) |
@@ -145,7 +155,7 @@ erDiagram
 | `POST` | `/api/workspaces/:id/chat` | Prompt அனுப்புதல் — **HTTP `202`** உடனே திரும்பும், பதில் WS வழியாக வரும் |
 | `POST` | `/api/workspaces/:id/artifacts/diff` | `{ messageId, artifactId, action: 'accept' \| 'reject' }` |
 | `POST` | `/api/workspaces/:id/artifacts/terminal` | `{ messageId, artifactId, action: 'run' \| 'skip' }` |
-| `DELETE` | `/api/workspaces/:id` | Workspace entry மற்றும் அதன் PadAI chat history நீக்குதல் (Disk கோப்புகள் நீக்கப்படாது) |
+| `DELETE` | `/api/workspaces/:id` | Workspace entry, workspace-scoped agents, மற்றும் chat history நீக்குதல் (Disk கோப்புகள் நீக்கப்படாது) |
 
 ### Practice: API-ஐப் பரிசோதித்தல் (PowerShell Examples)
 
@@ -237,6 +247,38 @@ sequenceDiagram
 }
 ```
 (`status`: `'pending' | 'ran' | 'skipped'`)
+
+### Stage 2 Bootstrapper Contracts (`RepoProfile`, `SuggestedAgent`, `GreenfieldDocBundle`)
+
+```ts
+export type WorkspaceMode = 'unscanned' | 'existing' | 'greenfield';
+
+export interface RepoProfile {
+  mode: 'existing' | 'greenfield';
+  languages: string[];
+  frameworks: string[];
+  databases: string[];
+  testRunners: string[];
+  packageManager: 'pnpm' | 'npm' | 'yarn' | 'bun' | 'cargo' | 'pip' | 'go' | 'unknown';
+  hasExistingAgentDocs: boolean;
+  detectedFiles: string[];
+}
+
+export interface SuggestedAgent {
+  slug: string;
+  name: string;
+  role: string;
+  rationale: string;
+  systemPrompt: string;
+  recommendedSkillSlugs: string[];
+  selectedByDefault: boolean;
+}
+
+export interface GreenfieldDocBundle {
+  files: Array<{ path: string; content: string; summary: string }>;
+  suggestedAgents: SuggestedAgent[];
+}
+```
 
 ---
 

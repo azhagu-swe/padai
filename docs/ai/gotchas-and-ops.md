@@ -27,12 +27,13 @@
 
 - **Windows PowerShell 5.1:** Workspace shell uses `;` + `if ($?) { ... }` (not `&&`/`||`). PTY spawns `powershell.exe -NoLogo` cleanly on Windows; `resize` messages are currently no-ops (`terminal.ts:48`).
 - **Static Serving Guard:** In dev (`tsx watch src/index.ts`), `PADAI_WEB_DIST` is unset and `app.ts` skips serving `packages/web/dist` unless `NODE_ENV=production`.
+- **Startup Schema Migrations:** `packages/server/src/db/index.ts:ensureColumnMigrations` runs `PRAGMA table_info(...)` + idempotent `ALTER TABLE ... ADD COLUMN` on startup so existing `~/.padai/padai.db` files receive new columns cleanly.
 - **Single-Run Seeding:** `ensureSeedData()` uses `.onConflictDoNothing()`. Adding new built-in rows works idempotently via `pnpm db:seed`, while modifying existing built-in rows requires updating or deleting rows in SQLite.
 - **Advisory Architecture Backlog (Known Debt):**
   1. Extract duplicated DTO/artifact types (`packages/web/src/types/padai.ts`) into a shared `@padai/shared` package.
-  2. Split >400-line files (`WorkspaceCommandCenter.tsx` 835L, `orchestrator.ts` 593L, `SkillsPage.tsx`, `AgentsPage.tsx`, `WorkspaceInitPage.tsx`, `AppShell.tsx`, `ByokPage.tsx`).
+  2. Split >400-line files (`WorkspaceCommandCenter.tsx`, `orchestrator.ts`, `scanner.ts`, `SkillsPage.tsx`, `AgentsPage.tsx`, `WorkspaceInitPage.tsx`, `AppShell.tsx`, `ByokPage.tsx`).
   3. Unify root `cli-banner.ts` with inline banner in `bin/padai.mjs`.
-  4. Add frontend Vitest tests in `packages/web/src/` and audit unused `@modelcontextprotocol/sdk` dependency.
+  4. Expand frontend Vitest coverage beyond `packages/web/src/__tests__/{app,i18n}.test.ts`, and audit unused `@modelcontextprotocol/sdk` dependency.
 
 ## Agent Definition of Done (DoD)
 

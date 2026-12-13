@@ -8,10 +8,14 @@ import type {
   DocDocumentResponse,
   DocLanguageInfo,
   FileTreeNode,
+  GreenfieldBootstrapInput,
+  GreenfieldDocBundle,
   PromptTemplate,
   ProviderId,
+  RepoProfile,
   RepoScanResult,
   Skill,
+  SuggestedAgent,
   Workspace,
 } from '@/types/padai';
 
@@ -71,8 +75,13 @@ export const api = {
     request<{ ok: boolean }>(`/api/prompts/${id}`, { method: 'DELETE' }),
 
   // Agents
-  listAgents: (q = '') =>
-    request<{ agents: Agent[] }>(`/api/agents${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  listAgents: (q = '', workspaceId?: string) => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (workspaceId) params.set('workspaceId', workspaceId);
+    const qs = params.toString();
+    return request<{ agents: Agent[] }>(`/api/agents${qs ? `?${qs}` : ''}`);
+  },
   createAgent: (payload: Partial<Agent>) =>
     request<{ agent: Agent }>('/api/agents', { method: 'POST', body: JSON.stringify(payload) }),
   duplicateAgent: (id: string) =>
@@ -126,6 +135,26 @@ export const api = {
   rescanWorkspace: (id: string) =>
     request<{ workspace: Workspace; scan: RepoScanResult }>(`/api/workspaces/${id}/rescan`, {
       method: 'POST',
+    }),
+  scanWorkspace: (id: string) =>
+    request<{ profile: RepoProfile; suggestedAgents: SuggestedAgent[]; workspace: Workspace }>(
+      `/api/workspaces/${id}/scan`,
+      { method: 'POST' },
+    ),
+  bootstrapAgents: (id: string, agents: SuggestedAgent[]) =>
+    request<{ agents: Agent[]; workspace: Workspace }>(`/api/workspaces/${id}/bootstrap/agents`, {
+      method: 'POST',
+      body: JSON.stringify({ agents }),
+    }),
+  bootstrapGreenfield: (id: string, payload: GreenfieldBootstrapInput) =>
+    request<GreenfieldDocBundle>(`/api/workspaces/${id}/bootstrap/greenfield`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  applyWorkspaceFiles: (id: string, files: Array<{ path: string; content: string }>) =>
+    request<{ ok: boolean; writtenPaths: string[] }>(`/api/workspaces/${id}/files/apply`, {
+      method: 'POST',
+      body: JSON.stringify({ files }),
     }),
   updateSquad: (
     id: string,

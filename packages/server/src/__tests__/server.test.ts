@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { LanguageModelV1 } from 'ai';
+import Database from 'better-sqlite3';
 import { simpleGit } from 'simple-git';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -9,9 +11,10 @@ process.env.PADAI_HOME = tempHome;
 process.env.PADAI_DB_PATH = path.join(tempHome, 'test.db');
 
 const { createApp } = await import('../app.js');
-const { sqlite } = await import('../db/index.js');
+const { ensureColumnMigrations, sqlite } = await import('../db/index.js');
+const { generateGreenfieldBundle } = await import('../services/bootstrapper.js');
 const { encryptSecret, decryptSecret, maskSecret } = await import('../services/crypto.js');
-const { scanRepository } = await import('../services/scanner.js');
+const { scanRepository, scanWorkspace } = await import('../services/scanner.js');
 const { workspaceWatchers } = await import('../services/workspace-fs.js');
 
 describe('PadAI Server Production Integration Suite', () => {
@@ -374,5 +377,298 @@ describe('PadAI Server Production Integration Suite', () => {
 
     const traversalRes = await app.request('/api/docs/en/..%2F..%2Fpackage.json');
     expect(traversalRes.status).toBe(400);
+  });
+
+  it('migrates legacy SQLite tables missing dual-mode bootstrapper columns', () => {
+    const legacyDbPath = path.join(tempHome, 'legacy.db');
+    const legacy = new Database(legacyDbPath);
+    legacy.exec(`
+      CREATE TABLE workspaces (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        root_path TEXT NOT NULL UNIQUE,
+        git_remote TEXT,
+        tech_stack TEXT NOT NULL DEFAULT '[]',
+        squad_agent_ids TEXT NOT NULL DEFAULT '[]',
+        squad_skill_ids TEXT NOT NULL DEFAULT '[]',
+        agent_model_overrides TEXT NOT NULL DEFAULT '{}',
+        safety_mode TEXT NOT NULL DEFAULT 'ask',
+        stage INTEGER NOT NULL DEFAULT 2,
+        last_opened_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE TABLE agents (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        role_title TEXT NOT NULL,
+        avatar_color TEXT NOT NULL DEFAULT '#F59E0B',
+        system_prompt TEXT NOT NULL,
+        default_provider TEXT NOT NULL DEFAULT 'anthropic',
+        default_model TEXT NOT NULL DEFAULT 'claude-sonnet-4-20250514',
+        skill_ids TEXT NOT NULL DEFAULT '[]',
+        is_builtin INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `);
+
+    ensureColumnMigrations(legacy);
+    ensureColumnMigrations(legacy); // idempotent second call
+
+    const wsCols = new Set(
+      (legacy.prepare('PRAGMA table_info(workspaces)').all() as Array<{ name: string }>).map(
+        (r) => r.name,
+      ),
+    );
+    expect(wsCols.has('mode')).toBe(true);
+    expect(wsCols.has('repo_profile_json')).toBe(true);
+    expect(wsCols.has('bootstrapped_at')).toBe(true);
+
+    const agentCols = new Set(
+      (legacy.prepare('PRAGMA table_info(agents)').all() as Array<{ name: string }>).map(
+        (r) => r.name,
+      ),
+    );
+    expect(agentCols.has('workspace_id')).toBe(true);
+    expect(agentCols.has('is_auto_generated')).toBe(true);
+    expect(agentCols.has('rationale')).toBe(true);
+    legacy.close();
+  });
+
+  it('detects existing repos, binds skills on bootstrap/agents, and scopes workspace agents', async () => {
+    const existingDir = path.join(tempHome, 'existing-stack-repo');
+    fs.mkdirSync(path.join(existingDir, 'ignored-dir'), { recursive: true });
+    fs.writeFileSync(path.join(existingDir, '.gitignore'), 'ignored-dir/\n');
+    fs.writeFileSync(path.join(existingDir, 'ignored-dir', 'hidden.py'), 'import fastapi\n');
+    fs.writeFileSync(path.join(existingDir, 'AGENTS.md'), '# Repo Agents\n');
+    fs.writeFileSync(path.join(existingDir, 'Dockerfile'), 'FROM node:22\n');
+    fs.writeFileSync(
+      path.join(existingDir, 'package.json'),
+      JSON.stringify({
+        name: 'fullstack-demo',
+        dependencies: { react: '^19.0.0', hono: '^4.7.0', 'drizzle-orm': '^0.41.0', 'better-sqlite3': '^11.0.0' },
+        devDependencies: { typescript: '^5.8.0', vitest: '^3.0.0' },
+      }),
+    );
+
+    const initRes = await app.request('/api/workspaces/init', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'local', localPath: existingDir }),
+    });
+    expect(initRes.status).toBe(200);
+    const { workspace: ws } = (await initRes.json()) as { workspace: { id: string } };
+
+    const scanRes = await app.request(`/api/workspaces/${ws.id}/scan`, { method: 'POST' });
+    expect(scanRes.status).toBe(200);
+    const scanJson = (await scanRes.json()) as {
+      profile: {
+        mode: string;
+        languages: string[];
+        frameworks: string[];
+        databases: string[];
+        testRunners: string[];
+        hasExistingAgentDocs: boolean;
+      };
+      suggestedAgents: Array<{ slug: string; recommendedSkillSlugs: string[] }>;
+    };
+
+    expect(scanJson.profile.mode).toBe('existing');
+    expect(scanJson.profile.hasExistingAgentDocs).toBe(true);
+    expect(scanJson.profile.languages).toContain('TypeScript');
+    expect(scanJson.profile.languages).not.toContain('Python'); // ignored via .gitignore
+    expect(scanJson.profile.frameworks).toEqual(expect.arrayContaining(['React', 'Hono']));
+    expect(scanJson.profile.databases).toEqual(expect.arrayContaining(['Drizzle ORM', 'SQLite']));
+    expect(scanJson.profile.testRunners).toContain('Vitest');
+    expect(scanJson.suggestedAgents.map((a) => a.slug)).toEqual(
+      expect.arrayContaining([
+        'thalaivan',
+        'kaval',
+        'kavi-ui',
+        'porul-api',
+        'schema-guard',
+        'qa-sentinel',
+        'release-ops',
+      ]),
+    );
+
+    const bootRes = await app.request(`/api/workspaces/${ws.id}/bootstrap/agents`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agents: scanJson.suggestedAgents }),
+    });
+    expect(bootRes.status).toBe(201);
+    const bootJson = (await bootRes.json()) as {
+      agents: Array<{ id: string; workspaceId: string; isAutoGenerated: boolean; skillIds: string[] }>;
+      workspace: { bootstrappedAt: number | null; squadAgentIds: string[] };
+    };
+    expect(bootJson.workspace.bootstrappedAt).toBeTypeOf('number');
+    expect(bootJson.agents.every((a) => a.isAutoGenerated && a.workspaceId === ws.id)).toBe(true);
+    expect(bootJson.agents.every((a) => a.skillIds.length > 0)).toBe(true);
+
+    // Global agents list excludes workspace-scoped agents; workspaceId query includes them
+    const globalListRes = await app.request('/api/agents');
+    const globalList = (await globalListRes.json()) as { agents: Array<{ workspaceId: string | null }> };
+    expect(globalList.agents.every((a) => a.workspaceId === null)).toBe(true);
+
+    const scopedListRes = await app.request(`/api/agents?workspaceId=${ws.id}`);
+    const scopedList = (await scopedListRes.json()) as { agents: Array<{ workspaceId: string | null }> };
+    expect(scopedList.agents.some((a) => a.workspaceId === ws.id)).toBe(true);
+  });
+
+  it('detects greenfield dirs, generates docs without disk writes, and applies approved files safely', async () => {
+    const greenDir = path.join(tempHome, 'greenfield-empty');
+    fs.mkdirSync(path.join(greenDir, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(greenDir, '.padai'), { recursive: true });
+    fs.writeFileSync(path.join(greenDir, '.DS_Store'), '');
+    fs.writeFileSync(path.join(greenDir, 'Thumbs.db'), '');
+    fs.writeFileSync(path.join(greenDir, '.gitignore'), 'node_modules/\n');
+
+    const initRes = await app.request('/api/workspaces/init', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'local', localPath: greenDir }),
+    });
+    expect(initRes.status).toBe(200);
+    const { workspace: ws } = (await initRes.json()) as { workspace: { id: string; mode: string } };
+    expect(ws.mode).toBe('greenfield');
+
+    const scanRes = await app.request(`/api/workspaces/${ws.id}/scan`, { method: 'POST' });
+    const scanJson = (await scanRes.json()) as {
+      profile: { mode: string };
+      suggestedAgents: unknown[];
+    };
+    expect(scanJson.profile.mode).toBe('greenfield');
+    expect(scanJson.suggestedAgents).toHaveLength(0);
+
+    const genRes = await app.request(`/api/workspaces/${ws.id}/bootstrap/greenfield`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectName: 'PulseLedger',
+        projectGoal: 'Local-first invoice tracker for freelancers',
+        preferredStack: 'React, Hono, Drizzle, SQLite, Vitest',
+        targetUsers: 'Independent consultants',
+      }),
+    });
+    expect(genRes.status).toBe(200);
+    const bundle = (await genRes.json()) as {
+      files: Array<{ path: string; content: string; summary: string }>;
+      suggestedAgents: Array<{ slug: string }>;
+    };
+    expect(bundle.files.map((f) => f.path)).toEqual([
+      'docs/PRD.md',
+      'docs/ARCHITECTURE.md',
+      'docs/ROADMAP.md',
+      'AGENTS.md',
+    ]);
+    expect(bundle.suggestedAgents.map((a) => a.slug)).toEqual(
+      expect.arrayContaining(['thalaivan', 'kaval', 'kavi-ui', 'porul-api', 'schema-guard']),
+    );
+
+    // Safety Gate Check: zero docs written before approval
+    expect(fs.existsSync(path.join(greenDir, 'docs', 'PRD.md'))).toBe(false);
+    expect(fs.existsSync(path.join(greenDir, 'AGENTS.md'))).toBe(false);
+
+    // Reject path traversal
+    const badApplyRes = await app.request(`/api/workspaces/${ws.id}/files/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files: [{ path: '../escape.md', content: 'nope' }] }),
+    });
+    expect(badApplyRes.status).toBe(400);
+
+    // Apply approved docs
+    const applyRes = await app.request(`/api/workspaces/${ws.id}/files/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        files: bundle.files.map((f) => ({ path: f.path, content: f.content })),
+      }),
+    });
+    expect(applyRes.status).toBe(200);
+    expect(fs.existsSync(path.join(greenDir, 'docs', 'PRD.md'))).toBe(true);
+    expect(fs.existsSync(path.join(greenDir, 'AGENTS.md'))).toBe(true);
+  });
+
+  it('supports BYOK structured LLM enrichment and falls back gracefully on model error', async () => {
+    const createMockModel = (payload: unknown, shouldFail = false): LanguageModelV1 =>
+      ({
+        specificationVersion: 'v1',
+        provider: 'mock',
+        modelId: 'mock-model',
+        defaultObjectGenerationMode: 'json',
+        doGenerate: async () => {
+          if (shouldFail) throw new Error('Simulated provider failure');
+          return {
+            text: JSON.stringify(payload),
+            finishReason: 'stop',
+            usage: { promptTokens: 10, completionTokens: 20 },
+            rawCall: { rawPrompt: null, rawSettings: {} },
+          };
+        },
+        doStream: async () => {
+          throw new Error('Unused');
+        },
+      }) as unknown as LanguageModelV1;
+
+    const scanOk = await scanWorkspace(sampleRepoDir, {
+      refineWithLlm: true,
+      modelOverride: createMockModel({
+        agents: [
+          {
+            slug: 'kavi-ui',
+            rationale: 'Custom BYOK rationale for React 19 UI',
+            systemPrompt: 'Tailored React 19 + TypeScript prompt.',
+          },
+        ],
+      }),
+    });
+    expect(scanOk.suggestedAgents.find((a) => a.slug === 'kavi-ui')?.rationale).toBe(
+      'Custom BYOK rationale for React 19 UI',
+    );
+
+    const bundleOk = await generateGreenfieldBundle(
+      {
+        workspaceName: 'ai-demo',
+        projectName: 'AI Demo',
+        projectGoal: 'Build a CLI notes tool',
+      },
+      {
+        modelOverride: createMockModel({
+          files: [
+            {
+              path: 'docs/PRD.md',
+              summary: 'LLM PRD summary',
+              content: '# AI Demo PRD\n\nDetailed requirements generated via BYOK model.',
+            },
+          ],
+          agents: [
+            {
+              slug: 'thalaivan',
+              rationale: 'BYOK orchestrator rationale',
+              systemPrompt: 'BYOK orchestrator prompt.',
+            },
+          ],
+        }),
+      },
+    );
+    expect(bundleOk.files.find((f) => f.path === 'docs/PRD.md')?.summary).toBe('LLM PRD summary');
+    expect(bundleOk.files).toHaveLength(4);
+    expect(bundleOk.suggestedAgents.find((a) => a.slug === 'thalaivan')?.rationale).toBe(
+      'BYOK orchestrator rationale',
+    );
+
+    // Fallback check when LLM throws
+    const bundleFallback = await generateGreenfieldBundle(
+      {
+        workspaceName: 'fallback-demo',
+        projectName: 'Fallback Demo',
+        projectGoal: 'Verify deterministic offline template fallback',
+      },
+      { modelOverride: createMockModel({}, true) },
+    );
+    expect(bundleFallback.files).toHaveLength(4);
+    expect(bundleFallback.files[0].content).toContain('Fallback Demo');
   });
 });

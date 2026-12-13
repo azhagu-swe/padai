@@ -86,6 +86,18 @@ export function getCredentialForProvider(provider: ProviderId): ResolvedCredenti
   return null;
 }
 
+const CREDENTIAL_PRIORITY: ProviderId[] = ['anthropic', 'google', 'openai', 'ollama'];
+
+export function getFirstActiveCredential(): ResolvedCredential | null {
+  for (const provider of CREDENTIAL_PRIORITY) {
+    const cred = getCredentialForProvider(provider);
+    if (!cred) continue;
+    if (provider !== 'ollama' && !cred.secret.trim()) continue;
+    return cred;
+  }
+  return null;
+}
+
 type ProviderFactory = (modelId: string) => LanguageModelV1;
 
 const MAX_PROVIDER_CACHE = 16;

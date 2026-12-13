@@ -26,7 +26,7 @@ PadAI-la `@padai/server` and `@padai/web` clean boundaries kooda separate-aa iru
 1. **Workspace Isolation:** `packages/web` never imports relative paths from `packages/server` (or vice versa).
 2. **Manual Contract Sync:** API route DTOs, `MessageArtifact`, or `WsServerEvent` change panna `packages/web/src/types/padai.ts` & `packages/web/src/lib/api.ts` rendu-layum sync pannanum.
 3. **Server `.js` Import Extensions:** `@padai/server` `NodeNext` module resolution use panradhala relative TS imports ellam `.js`-la mudiyanum.
-4. **Dual SQLite Schema Sync:** `packages/server/src/db/schema.ts` change panna `packages/server/src/db/index.ts`-la irukkira inline `CREATE TABLE` DDL-um update pannanum.
+4. **Dual SQLite Schema Sync:** `packages/server/src/db/schema.ts` change panna `packages/server/src/db/index.ts`-la irukkira inline `CREATE TABLE` DDL + `ensureColumnMigrations()` rendume update pannanum.
 5. **Docs Self-Maintenance:** Pudhu routes, tables, env vars, or scripts add panna root `AGENTS.md`, package `AGENTS.md`, or `docs/ai/*.md` update pannanum.
 
 ```mermaid
@@ -114,8 +114,8 @@ PR raise panradhukku munadi idha quick-aa tick pannikonga:
 ### Issue 7: `better-sqlite3` Native Binding Error
 
 - **Symptom:** `pnpm install` or server start-la native `.node` binding error varudhu.
-- **Cause:** Node version mismatch or build scripts skipped during install.
-- **Fix:** Node 22+ active-aa irukka-nu check panni rebuild pannunga:
+- **Cause:** Node version mismatch (non-LTS Node lacking prebuilts without Visual Studio C++ Build Tools) or build scripts skipped during install.
+- **Fix:** Node 22+ LTS active-aa irukka-nu check panni rebuild pannunga:
   ```powershell
   node -v
   pnpm rebuild better-sqlite3
@@ -132,8 +132,8 @@ Codebase inspect pannumbodhu identify pannina current technical gaps & verificat
 > 1. **Terminal Resize No-Op (`node-pty` illa):** `packages/server/src/services/terminal.ts` standard `node:child_process` (`spawn`) use panradhala `{ type: 'resize' }` WebSocket events ignore aagudhu (`terminal.ts:48-50`). True terminal resizing-ku `node-pty` integration theva.
 > 2. **Unused `@modelcontextprotocol/sdk`:** `packages/server/package.json`-la `@modelcontextprotocol/sdk` (`^1.8.0`) listed-aa irukku, aana `packages/server/src/**`-la engayum import pannala (future MCP capability-kaga reserve pannirukku).
 > 3. **No CI / Docker Setup:** Repository-la currently GitHub Actions workflows (`.github/workflows/`) or `Dockerfile` / `docker-compose.yml` illa. Deploy & checks manual-aa `pnpm verify:agent` / `pnpm build` moolama nadakkudhu.
-> 4. **Docs Drift Watch:** `docs/ai/gotchas-and-ops.md`-la `"No .env.example exists"`-nu irundhaalum root-la `.env.example` currently exists; adhe pola `packages/web/AGENTS.md`-la `"0 test files"`-nu irundhaalum ippo `packages/web/src/__tests__/app.test.ts` exist aagudhu.
-> 5. **Architecture Backlog (`docs/ai/gotchas-and-ops.md`):** Shared `@padai/shared` types extraction, >400-line files split (`WorkspaceCommandCenter.tsx`, `orchestrator.ts`, etc.), and `cli-banner.ts` unification with `bin/padai.mjs`.
+> 4. **DB Migrations & Frontend Tests:** `db/index.ts` ippo `ensureColumnMigrations` (`PRAGMA table_info` + `ALTER TABLE ADD COLUMN`) run pannudhu; frontend-la `packages/web/src/__tests__/{app,i18n}.test.ts` Vitest suites active-aa irukku.
+> 5. **Architecture Backlog (`docs/ai/gotchas-and-ops.md`):** Shared `@padai/shared` types extraction, >400-line files split (`WorkspaceCommandCenter.tsx`, `orchestrator.ts`, `scanner.ts`, etc.), and `cli-banner.ts` unification with `bin/padai.mjs`.
 
 ---
 

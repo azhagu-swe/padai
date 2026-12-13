@@ -51,14 +51,16 @@ flowchart LR
 2. **Clone GitHub Repository:** Switch to the Clone tab, provide a Git URL, parent directory, and optional folder name. PadAI runs `git clone --progress` and streams live clone percentages over `/ws`.
 3. **Recent Workspaces:** Re-open previously indexed repositories directly into Setup or Command Center.
 
-### Stage 2: Repo Scan & Squad Setup (`/workspace/:id/setup`)
+### Stage 2: Dual-Mode Workspace Bootstrapper (`/workspace/:id/setup`)
 
-**Theory:** PadAI inspects your repository deterministically (without sending code to any LLM) to detect languages, frameworks, package managers, and test runners, then recommends matching agents and skills.
+**Theory:** PadAI scans your target directory (`POST /api/workspaces/:id/scan`), ignoring `.git`, `.DS_Store`, `Thumbs.db`, `.padai`, and `.gitignore`/`.aiignore` entries, and adapts automatically to the folder state:
+- **Existing Repository Mode (`existing`):** Extracts languages, frameworks, databases, test runners, package manager, and existing agent docs (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`), then recommends tailored specialist agents bound to matching skills (with optional BYOK LLM refinement).
+- **Greenfield Project Mode (`greenfield`):** When zero source or manifest files remain, collects your project goal and optional stack/audience, generates 4 foundational documents (`docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `AGENTS.md`) plus a starter squad, and previews every file in `DiffCard` gates before writing to disk.
 
 **Practice:**
-1. Review detected stack badges (such as `Node.js`, `TypeScript`, `React`, `Hono`, `Tailwind CSS`, `Drizzle ORM`, `SQLite`, `Vitest`, `Python`, `FastAPI`, `Docker`, `Go`, `Rust`).
-2. Toggle which **Squad Agents** and **Engineering Skills** belong to this workspace, or create a custom agent.
-3. Click **Continue to AI Keys (BYOK)** or **Skip BYOK & Launch** to jump straight into Command Center.
+1. **In Existing Mode (`existing`):** Review detected stack badges, toggle suggested squad specialists (such as `Thalaivan`, `Kaval`, `Kavi UI`, `Porul API`, `Schema Guard`, `QA Sentinel`, `Release Ops`), edit any agent's system prompt, and click **Create Selected Agents & Enter Command Center**.
+2. **In Greenfield Mode (`greenfield`):** Fill out the discovery form, click **Generate Blueprint**, review each generated document inside `DiffCard` (Unified/Split view, individual Accept/Reject), toggle your starter squad, and click **Approve Docs & Launch Workspace**.
+3. If no BYOK key is configured yet, both modes still work via deterministic offline templates, and a **Configure AI Keys (BYOK)** option lets you jump to Stage 3 first.
 
 ### Stage 3: BYOK Credentials Vault (`/workspace/:id/byok` or `/keys`)
 

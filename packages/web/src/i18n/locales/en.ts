@@ -209,6 +209,13 @@ export const en: TranslationDictionary = {
     setupRescanBtn: 'Rescan Repo',
     setupCustomAgentBtn: 'Create Custom Agent',
     setupDetectedStack: 'Detected Tech Stack',
+    setupExistingCreateCta: 'Create Selected Agents & Enter Command Center',
+    setupGreenfieldBanner:
+      "New workspace detected — let's generate your project blueprint and starter squad.",
+    setupGreenfieldApproveCta: 'Approve Docs & Launch Workspace',
+    setupGenerateBlueprintBtn: 'Generate Blueprint',
+    setupConfigureByokBtn: 'Configure AI Keys (BYOK)',
+    setupEditPromptBtn: 'Edit Prompt',
   },
   errors: {
     unableToLoadData: 'Unable to load data',

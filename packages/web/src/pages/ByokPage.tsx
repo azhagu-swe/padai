@@ -60,8 +60,8 @@ export const ByokPage: React.FC = () => {
   });
 
   const { data: agentsData } = useQuery({
-    queryKey: ['agents'],
-    queryFn: () => api.listAgents(),
+    queryKey: ['agents', workspaceId],
+    queryFn: () => api.listAgents('', workspaceId),
     enabled: Boolean(workspaceId),
   });
 

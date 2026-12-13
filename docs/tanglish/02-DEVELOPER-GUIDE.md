@@ -115,15 +115,14 @@ import { db } from '../db/index.js';
 import { db } from '../db/index';
 ```
 
-### B. Dual SQLite Schema & Single-Run Seeding
+### B. Dual SQLite Schema, Column Migrations & Single-Run Seeding
 
-`packages/server/src/db/`-la oru mukkiyamana pattern irukku: **Drizzle migration runner illa**.
-Adhanala:
+`packages/server/src/db/`-la Drizzle migration runner illa, aana startup-laye idempotent migration irukku:
 - `src/db/schema.ts` Drizzle table definitions-a hold pannum.
-- `src/db/index.ts` startup appo raw `sqlite.exec('CREATE TABLE IF NOT EXISTS ...')` DDL run pannum.
+- `src/db/index.ts` startup appo raw `sqlite.exec('CREATE TABLE IF NOT EXISTS ...')` DDL run panni, `ensureColumnMigrations()` (`PRAGMA table_info(...)` + `ALTER TABLE ... ADD COLUMN`) moolama existing `~/.padai/padai.db` files-layum pudhu columns-a safe-aa add pannum.
 
 > [!CAUTION]
-> Neenga `schema.ts`-la oru pudhu table or column add pannina, **kandippa `src/db/index.ts`-la irukkira inline `CREATE TABLE` DDL-um update pannanum**. Illana fresh SQLite DB create aagum podhu crash aagum!
+> Neenga `schema.ts`-la oru pudhu table or column add pannina, **`src/db/index.ts`-la irukkira inline `CREATE TABLE` DDL + `ensureColumnMigrations()` rendume update pannanum**. Illana fresh or existing SQLite DB-la runtime error varum!
 
 `src/db/seed.ts:ensureSeedData()` `.onConflictDoNothing()` use panni built-in 6 skills, 4 agents, and 9 prompts-a insert pannum. Idhu idempotent — `pnpm db:seed` thirumba run panna pudhu built-in rows add aagum, aana already irukkira rows overwrite aagadhu.
 
@@ -157,6 +156,11 @@ User chat message send pannumbodhu `POST /api/workspaces/:id/chat` synchronous-a
 > 2. `packages/server/package.json`-la `@modelcontextprotocol/sdk` (`^1.8.0`) dependency irukku, aana codebase-la engayum import pannala (future MCP support placeholder).
 > 3. Repo-la currently GitHub Actions CI workflows or `Dockerfile` / `docker-compose.yml` kedayadhu.
 
+### E. Dual-Mode Workspace Bootstrapper (`scanner.ts` & `bootstrapper.ts`)
+
+- **Scanner (`services/scanner.ts`):** `scanWorkspace()` `.gitignore`, `.aiignore`, `.git`, `.DS_Store`, `Thumbs.db`, `.padai` rules respect panni depth 3 varaikkum scan pannum. Meaningful files illana `mode: 'greenfield'` classify pannum; irundha `RepoProfile` + rule-based `SuggestedAgent[]` build panni BYOK key irundha `generateObject` moolama prompts refine pannum.
+- **Bootstrapper (`services/bootstrapper.ts`):** `generateGreenfieldBundle()` `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `AGENTS.md`, and starter squad-a BYOK LLM or offline templates moolama memory-la mattum generate pannum (`POST /api/workspaces/:id/files/apply` vazhiya user DiffCard approve pannum bodhu dhaan disk write nadakkum).
+
 ---
 
 ## 4. Frontend Deep Dive (`@padai/web`)
@@ -173,7 +177,8 @@ Global client UI state `packages/web/src/store/useAppStore.ts` (Zustand) la iruk
 ### Practice: Pudhu Feature / Endpoint Add Panna Rules
 
 1. **API & Types Sync:** Server-la oru endpoint or DTO mathina, immediate-aa `packages/web/src/types/padai.ts` and `packages/web/src/lib/api.ts` update pannunga.
-2. **Use `@/` Path Alias:** Web components ellam `@/components/...`, `@/lib/...` nu `@/` alias use pannanum.
+2. **Stage 2 Modular Components (`components/workspace/`):** `WorkspaceSetupPage.tsx` `ModeAExistingView.tsx`, `ModeBGreenfieldView.tsx`, and `SuggestedSquadGrid.tsx`-a coordinate pannum (`listAgents('', workspaceId)` workspace-scoped agents-a isolations-oda fetch pannum).
+3. **Use `@/` Path Alias:** Web components ellam `@/components/...`, `@/lib/...` nu `@/` alias use pannanum.
 3. **Reuse UI Primitives:** `Modal.tsx`, `ConfirmDialog.tsx`, `Toast.tsx` (`pushToast`), and `QueryErrorState.tsx` reuse pannunga.
 4. **Theme-Safe Styling:** Pudhu UI elements ezhudhumbodhu `bg-slate-900` mathiri hard-coded colors avoid panni `bg-bg-surface` / `text-text-primary` tokens use pannunga, appo dhaan 4 themes-layum clean-aa irukkum.
 
@@ -228,7 +233,7 @@ pnpm --filter @padai/web test
 ```
 
 > [!NOTE]
-> `packages/web/AGENTS.md` file-la old note ("0 test files exist") irundhaalum, ippo `packages/web/src/__tests__/app.test.ts` file irukku (idhu 4 themes cycle & store state test pannudhu). So `pnpm --filter @padai/web test` actual Vitest tests-a run pannum!
+> `packages/web/src/__tests__/app.test.ts` (theme cycling & Zustand store state) and `i18n.test.ts` (English/Tamil translation parity) exist aagudhu. So `pnpm --filter @padai/web test` actual Vitest suites-a run pannum!
 
 ---
 

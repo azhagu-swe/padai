@@ -211,6 +211,12 @@ export interface TranslationDictionary {
     setupRescanBtn: string;
     setupCustomAgentBtn: string;
     setupDetectedStack: string;
+    setupExistingCreateCta: string;
+    setupGreenfieldBanner: string;
+    setupGreenfieldApproveCta: string;
+    setupGenerateBlueprintBtn: string;
+    setupConfigureByokBtn: string;
+    setupEditPromptBtn: string;
   };
   errors: {
     unableToLoadData: string;

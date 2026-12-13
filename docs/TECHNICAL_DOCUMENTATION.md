@@ -178,25 +178,27 @@ padai/
     │       ├── index.ts                 # HTTP/WS server bootstrap (`startServer`)
     │       ├── app.ts                   # Hono app, CORS, error handler, route mounting, static SPA
     │       ├── db/
-    │       │   ├── index.ts             # better-sqlite3 init, WAL mode, inline DDL
+    │       │   ├── index.ts             # better-sqlite3 init, WAL mode, inline DDL & column migrations
     │       │   ├── schema.ts            # Drizzle tables (`skills`, `agents`, `prompts`, `byok_keys`, `workspaces`, `messages`)
-    │       │   └── seed.ts              # Idempotent seed for 6 skills, 4 agents, 6 prompts
+    │       │   └── seed.ts              # Idempotent seed for 6 skills, 4 agents, 9 prompts
     │       ├── routes/
     │       │   ├── skills.ts            # `/api/skills` CRUD
-    │       │   ├── agents.ts            # `/api/agents` CRUD + duplicate
+    │       │   ├── agents.ts            # `/api/agents` CRUD + duplicate + `?workspaceId=` scope
     │       │   ├── prompts.ts           # `/api/prompts` CRUD + duplicate
     │       │   ├── byok.ts              # `/api/byok` list, verify/save, Ollama discovery, delete
-    │       │   └── workspaces.ts        # `/api/workspaces` init, browse-dirs, scan, squad, files, chat, artifacts
+    │       │   └── workspaces.ts        # `/api/workspaces` init, scan, bootstrap, files/apply, squad, chat, artifacts
     │       ├── services/
     │       │   ├── ai-providers.ts      # Vercel AI SDK model factory & credential verification
+    │       │   ├── bootstrapper.ts      # Greenfield blueprint generator (PRD, Architecture, Roadmap, AGENTS.md)
     │       │   ├── crypto.ts            # AES-256-GCM encryption/decryption & masking
     │       │   ├── orchestrator.ts      # Multi-agent routing, AI SDK tool loop, Offline Assist fallback
-    │       │   ├── scanner.ts           # Deterministic repository stack & squad recommender
+    │       │   ├── scanner.ts           # Dual-mode repository scanner & BYOK-optional role mapper
     │       │   ├── terminal.ts          # Child-process shell bridge over `/ws/terminal`
     │       │   ├── workspace-fs.ts      # Safe path resolution, file tree, git status, chokidar watchers
     │       │   └── ws-hub.ts            # Workspace-scoped WebSocket broadcast hub
     │       └── __tests__/
-    │           └── server.test.ts       # Vitest integration suite (7 tests)
+    │           ├── i18n.test.ts         # Server bilingual localization & error message tests
+    │           └── server.test.ts       # Vitest integration suite (migrations, dual-mode bootstrapper, CRUD, offline flow)
     └── web/
         ├── package.json                 # `@padai/web` manifest
         ├── tsconfig.json                # DOM/React TypeScript config
@@ -220,10 +222,11 @@ padai/
             │   ├── WebTerminal.tsx      # Embedded `@xterm/xterm` terminal component
             │   ├── QuickSwitcherModal.tsx # `Cmd/Ctrl + K` command palette
             │   ├── ui/                  # `Modal.tsx`, `ConfirmDialog.tsx`, `Toast.tsx`, `QueryStates.tsx`
-            │   └── workspace/           # `FileTreePanel.tsx`, `InspectorPanel.tsx`
+            │   └── workspace/           # `FileTreePanel.tsx`, `InspectorPanel.tsx`, `ModeAExistingView.tsx`, `ModeBGreenfieldView.tsx`, `SuggestedSquadGrid.tsx`
+            ├── __tests__/               # `app.test.ts`, `i18n.test.ts` (Vitest)
             └── pages/
                 ├── WorkspaceInitPage.tsx      # Stage 1: Local folder + Windows drive browser & Git clone
-                ├── WorkspaceSetupPage.tsx     # Stage 2: Scan badges, agent/skill toggles, custom agent drawer
+                ├── WorkspaceSetupPage.tsx     # Stage 2: Dual-mode workspace bootstrapper coordinator
                 ├── ByokPage.tsx               # Stage 3 / `/keys`: 4 BYOK cards & per-agent overrides
                 ├── WorkspaceCommandCenter.tsx # Stage 4: 3-pane Command Center
                 ├── AgentsPage.tsx             # `/agents` CRUD
@@ -286,12 +289,12 @@ pnpm db:seed
 
 ## 6. Core Modules & Business Logic
 
-### 1. Deterministic Repository Scanner ([scanner.ts](file:///f:/Projects/padai/packages/server/src/services/scanner.ts))
-- Walks up to depth `3` (`maxFiles = 600`), skipping `node_modules`, `.git`, `dist`, `build`, `.next`, `.venv`, `venv`, `__pycache__`, `target`, `.turbo`.
-- Inspects `package.json`, `tsconfig.json`, `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml`, `prisma/schema.prisma`, `Dockerfile`, `docker-compose.y*ml`, and `.github/workflows/*.y*ml`.
-- Maps detected signals to `recommendedAgentIds` (`agent-thalaivan` + `agent-kaval` always; `agent-kavi` on frontend files/deps; `agent-porul` on backend/infra) and `recommendedSkillIds`.
+### 1. Dual-Mode Repository Scanner & Greenfield Bootstrapper (`packages/server/src/services/scanner.ts`, `bootstrapper.ts`)
+- **Empty Detection & Ignore Rules (`scanner.ts`):** Walks up to depth `3` (`maxFiles = 600`), ignoring `.git`, `.padai`, `.DS_Store`, `Thumbs.db`, `.gitignore` / `.aiignore` rules, and build/dependency folders (`node_modules`, `dist`, `build`, `.next`, `.venv`, `venv`, `__pycache__`, `target`, `.turbo`). Zero meaningful files classifies as `mode: 'greenfield'`.
+- **Signal Extraction & Role Mapping (`scanner.ts`):** Inspects root manifests (`package.json`, `pnpm-workspace.yaml`, `tsconfig.json`, `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml`, `prisma/schema.prisma`, `Dockerfile`, `.github/workflows/*.y*ml`, `AGENTS.md`/`CLAUDE.md`/`.cursorrules`) into `RepoProfile` and deterministic `SuggestedAgent[]` (`thalaivan`, `kaval`, `kavi-ui`, `porul-api`, `schema-guard`, `qa-sentinel`, `release-ops`) bound to seeded skill slugs. When a BYOK key is configured, `scanWorkspace` refines `rationale` and `systemPrompt` via `generateObject` with graceful fallback.
+- **Greenfield Blueprint Generator (`bootstrapper.ts`):** `generateGreenfieldBundle` produces `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `AGENTS.md`, and a starter `SuggestedAgent[]` squad using BYOK LLM or deterministic offline templates, never writing directly to disk.
 
-### 2. Multi-Agent Orchestrator ([orchestrator.ts](file:///f:/Projects/padai/packages/server/src/services/orchestrator.ts))
+### 2. Multi-Agent Orchestrator (`packages/server/src/services/orchestrator.ts`)
 - **`selectSquadSequence`:**
   - Direct channel (`channel !== 'squad-group'`): routes exclusively to the targeted agent.
   - `# squad-group`: honors explicit `@Agent` mentions first; otherwise selects `Thalaivan` plus keyword-matched specialists (`Kavi` for UI/CSS/React, `Porul` for API/DB/Docker, `Kaval` for tests/security/bugs), capped at 3 agents per prompt.
@@ -318,7 +321,7 @@ All endpoints are served unauthenticated on `http://localhost:4173` (CORS enable
 | Skills | `POST /api/skills` | `{ name, slug?, description, triggerPatterns?, allowedTools?, instructionsMd }` | `201 { skill }` |
 | Skills | `PUT /api/skills/:id` | Partial skill payload | `{ skill }` (or `404`) |
 | Skills | `DELETE /api/skills/:id` | — | `{ ok: true }` (or `404`) |
-| Agents | `GET /api/agents` | `?q=` | `{ agents: Agent[] }` |
+| Agents | `GET /api/agents` | `?q=&workspaceId=&includeWorkspace=1` | `{ agents: Agent[] }` |
 | Agents | `POST /api/agents` | `{ name, roleTitle, avatarColor?, systemPrompt, defaultProvider?, defaultModel?, skillIds? }` | `201 { agent }` |
 | Agents | `POST /api/agents/:id/duplicate` | — | `201 { agent }` |
 | Agents | `PUT /api/agents/:id` | Partial agent payload | `{ agent }` |
@@ -340,7 +343,11 @@ All endpoints are served unauthenticated on `http://localhost:4173` (CORS enable
 - `GET /api/workspaces/browse-dirs?path=...` → `{ currentPath, parentPath, drives: string[], directories }`.
 - `POST /api/workspaces/init` → `{ mode: "local", localPath }` **or** `{ mode: "clone", gitUrl, parentDir, folderName?, cloneId? }` → `{ workspace, scan }`.
 - `GET /api/workspaces/:id` → `{ workspace, scan }`.
+- `POST /api/workspaces/:id/scan` → `{ profile: RepoProfile, suggestedAgents: SuggestedAgent[], workspace }` (updates `mode`, `repoProfileJson`, `techStack`).
 - `POST /api/workspaces/:id/rescan` → `{ workspace, scan }`.
+- `POST /api/workspaces/:id/bootstrap/agents` → `{ agents: SuggestedAgent[] }` → `201 { agents, workspace }` (inserts workspace-scoped `isAutoGenerated = 1` agents, binds `skills`, sets `bootstrappedAt`).
+- `POST /api/workspaces/:id/bootstrap/greenfield` → `{ projectName, projectGoal, preferredStack?, targetUsers? }` → `GreenfieldDocBundle` (no disk writes).
+- `POST /api/workspaces/:id/files/apply` → `{ files: Array<{ path, content }> }` → `{ ok: true, writtenPaths }` (guarded by `resolveSafeWorkspacePath`).
 - `PUT /api/workspaces/:id/squad` → `{ squadAgentIds?, squadSkillIds?, agentModelOverrides?, safetyMode?, stage? }` → `{ workspace }`.
 - `GET /api/workspaces/:id/files` → `{ tree: FileTreeNode[] }`.
 - `GET /api/workspaces/:id/file?path=...` → `{ path, content }` (rejects path traversal with `400`).
@@ -348,13 +355,13 @@ All endpoints are served unauthenticated on `http://localhost:4173` (CORS enable
 - `POST /api/workspaces/:id/chat` → `{ channel, prompt }` → `202 { ok: true, accepted: true }`.
 - `POST /api/workspaces/:id/artifacts/diff` → `{ messageId, artifactId, action: "accept" | "reject" }` → `{ ok: true, artifact }`.
 - `POST /api/workspaces/:id/artifacts/terminal` → `{ messageId, artifactId, action: "run" | "skip" }` → `{ ok: true, artifact }` (30s `exec` timeout).
-- `DELETE /api/workspaces/:id` → deletes workspace + its messages (`{ ok: true }`).
+- `DELETE /api/workspaces/:id` → deletes workspace-scoped agents, messages, and workspace (`{ ok: true }`).
 
 ### WebSocket Interfaces
 - **`ws://localhost:4173/ws?workspaceId=<id>`:** Server broadcasts `agent:status`, `chat:chunk`, `chat:message`, `chat:handoff`, `fs:changed`, `clone:progress`, and `clone:error`.
 - **`ws://localhost:4173/ws/terminal?workspaceId=<id>`:** Interactive shell stream rooted at `workspace.rootPath`. Accepts `{ type: "input", data }` JSON frames or raw text.
 
-### CLI Interface ([bin/padai.mjs](file:///f:/Projects/padai/bin/padai.mjs))
+### CLI Interface (`bin/padai.mjs`)
 ```powershell
 node bin/padai.mjs start [--port 4173]   # Starts HTTP/WS server + prints banner
 node bin/padai.mjs seed                  # Seeds SQLite DB and exits
@@ -390,6 +397,9 @@ erDiagram
     text default_provider
     text default_model
     text skill_ids
+    text workspace_id FK
+    integer is_auto_generated
+    text rationale
     integer is_builtin
     integer created_at
     integer updated_at
@@ -426,6 +436,9 @@ erDiagram
     text agent_model_overrides
     text safety_mode
     integer stage
+    text mode
+    text repo_profile_json
+    integer bootstrapped_at
     integer last_opened_at
     integer created_at
   }
@@ -447,7 +460,7 @@ erDiagram
 ```
 
 - **Indexes:** `idx_messages_ws_channel ON messages(workspace_id, channel, created_at)`.
-- **Note on Referential Integrity:** `messages.workspace_id`, `messages.agent_id`, `agents.skill_ids`, `workspaces.squad_agent_ids`, and `workspaces.squad_skill_ids` are stored as logical references / JSON arrays without SQL `FOREIGN KEY` constraints (`[Needs Verification / Missing Info]`). Deleting a workspace explicitly deletes its messages in `routes/workspaces.ts`, whereas deleting an agent or skill leaves stale IDs in `squad_agent_ids` / `skill_ids` (filtered safely at read time).
+- **Startup Migrations & Integrity:** `packages/server/src/db/index.ts:ensureColumnMigrations` inspects `PRAGMA table_info` and adds missing columns on startup. `agents.workspace_id` uses a SQL `FOREIGN KEY` referencing `workspaces.id` (`ON DELETE CASCADE`), while `messages.workspace_id`, `messages.agent_id`, `agents.skill_ids`, `workspaces.squad_agent_ids`, and `workspaces.squad_skill_ids` remain logical references / JSON arrays. Deleting a workspace explicitly removes its scoped agents and messages in `routes/workspaces.ts`.
 
 ---
 
@@ -456,9 +469,9 @@ erDiagram
 ### Automated Tests
 - **Backend Integration Suite (`@padai/server`):**
   - Run via `pnpm --filter @padai/server test` (`vitest run`).
-  - Uses an isolated temporary `PADAI_HOME` & `PADAI_DB_PATH` per run (`server.test.ts` — 7 tests covering AES-256-GCM BYOK vault, Skills CRUD, Agents CRUD + duplicate, Prompts CRUD + duplicate, `browse-dirs` fallback/drives, local workspace init + offline orchestration + Diff accept + Terminal skip, and offline local Git clone).
+  - Uses an isolated temporary `PADAI_HOME` & `PADAI_DB_PATH` per run (`server.test.ts` + `i18n.test.ts` covering BYOK vault, Skills/Agents/Prompts CRUD, legacy DB column migrations, Dual-Mode Workspace Bootstrapper offline & mocked-BYOK flows, DiffCard safety gates, and bilingual i18n).
 - **Frontend Tests (`@padai/web`):**
-  - `[Needs Verification / Missing Info]` No unit, component, or Playwright E2E test files exist under `packages/web/src/`. Running `pnpm test` at root fails on `@padai/web` unless test files are added or `--passWithNoTests` is configured.
+  - Run via `pnpm --filter @padai/web test` (`vitest run`). `packages/web/src/__tests__/app.test.ts` and `i18n.test.ts` test Zustand store state, theme cycling, and English/Tamil translation parity.
 
 ### CI/CD & Deployment
 - `[Needs Verification / Missing Info]` No GitHub Actions workflows (`.github/workflows`), `Dockerfile`, or cloud deployment manifests exist in the repository. PadAI is currently packaged strictly for local `node bin/padai.mjs start` / `pnpm start` execution.
