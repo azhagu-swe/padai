@@ -19,3 +19,7 @@ Thumbs.db
 .projectmem/watch.pid
 .projectmem/watch.log
 .projectmem/structure.json
+
+# VitePress build & cache outputs
+docs/.vitepress/dist
+docs/.vitepress/cache

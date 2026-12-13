@@ -32,6 +32,7 @@ packages/server/src/app.ts & routes/* ──(shared DB/FS core; high blast radiu
 | `@padai/server` | Tests / Seed DB | `pnpm --filter @padai/server test` \| `pnpm db:seed` |
 | `@padai/server` | Single test filter | `pnpm --filter @padai/server test -- -t "<test name>"` |
 | `@padai/web` | Dev / Build / Typecheck | `pnpm --filter @padai/web dev` \| `build` \| `typecheck` |
+| Docs site (`docs/`) | Dev / Build / Preview | `pnpm docs:dev` \| `docs:build` \| `docs:preview` |
 | Full stack prod | Build + Run CLI | `pnpm build` then `pnpm start` (`node bin/padai.mjs start --port 4173`) |
 
 > Never run `pnpm -r test` or full-repo `pnpm build` when editing only one workspace; use `pnpm verify:agent` or `pnpm --filter <pkg> ...`.
